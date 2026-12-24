@@ -1,0 +1,28 @@
+{
+  "name": "Conker's Bad Fur Day for iOS (unofficial)",
+  "identifier": "io.github.sithewok13-dev.conker-port",
+  "subtitle": "Conker's Bad Fur Day on iPhone and iPad",
+  "description": "An unofficial fan port of Conker's Bad Fur Day (N64) to iPhone and iPad, with touch controls, built on Sean Ciaschi's CBFD-Recompiled, N64Recomp and RT64. You need your own ROM (USA); none is included.\n\nGuide and bug reports: https://github.com/sithewok13-dev/conker-port",
+  "iconURL": "https://raw.githubusercontent.com/sithewok13-dev/conker-port/main/docs/icon.png",
+  "website": "https://github.com/sithewok13-dev/conker-port",
+  "tintColor": "#8e3aa8",
+  "apps": [
+    {
+      "name": "Conker's Bad Fur Day",
+      "bundleIdentifier": "io.github.sithewok13.conker",
+      "developerName": "sithewok13-dev",
+      "subtitle": "Conker's Bad Fur Day, with touch controls",
+      "localizedDescription": "An unofficial fan port of Conker's Bad Fur Day to iPhone and iPad. It runs natively, not emulated: CBFD-Recompiled, the PC port (the N64 game's code recompiled with N64Recomp), drawn with RT64 on Metal.\n\n- Touch controls made for the game, or a game controller\n- Gyro aiming if you like it\n- 60 or 120 frames a second\n- The intro skipped, and a tap skips a cutscene\n\nYou need your own copy of the game: the USA ROM. No ROM or game data is included (the app holds the recompiled game code only, like CBFD-Recompiled's own PC release). Copy the ROM into Files > On My iPhone > Conker and open the app.\n\nThank you to Sean Ciaschi and the contributors of CBFD-Recompiled (https://github.com/sciaschi/CBFD-Recompiled), to the mkst/conker decompilation, and to the N64Recomp and RT64 projects.\n\nGuide: https://github.com/sithewok13-dev/conker-port#readme\n\nNot affiliated with or endorsed by Rare, Microsoft or Nintendo.",
+      "iconURL": "https://raw.githubusercontent.com/sithewok13-dev/conker-port/main/docs/icon.png",
+      "tintColor": "#8e3aa8",
+      "category": "games",
+      "screenshots": [],
+      "versions": [],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": []
+}

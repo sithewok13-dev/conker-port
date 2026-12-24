@@ -1,0 +1,14 @@
+# Never commit the ROM or anything derived from it.
+*.z64
+*.n64
+*.v64
+*.rom
+generated/
+RecompiledFuncs/
+
+# Build output
+build*/
+*.ipa
+.DS_Store
+xcuserdata/
+__pycache__/
