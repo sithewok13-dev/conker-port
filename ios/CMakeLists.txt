@@ -107,7 +107,11 @@ set_target_properties(conker PROPERTIES
     XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
     XCODE_ATTRIBUTE_CLANG_ENABLE_OBJC_ARC YES
     XCODE_ATTRIBUTE_GENERATE_INFOPLIST_FILE NO
+    XCODE_ATTRIBUTE_ASSETCATALOG_COMPILER_APPICON_NAME "AppIcon"
 )
+# The app icon (the owner's picture of King Conker on his throne, with Berri).
+target_sources(conker PRIVATE Assets.xcassets)
+set_source_files_properties(Assets.xcassets PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
 target_compile_options(conker PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
 
 # librecomp's headers include recomp.h from N64Recomp, which it links privately.
