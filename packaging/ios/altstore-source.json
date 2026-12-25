@@ -20,13 +20,13 @@
       "versions": [
         {
           "version": "0.3.3",
-          "buildVersion": "16",
-          "marketingVersion": "build 16",
-          "date": "2026-12-25T19:51:14Z",
-          "localizedDescription": "Build 16 · 2026-12-25: the newest build, rebuilt on every change.\n\nFull guide: https://github.com/sithewok13-dev/conker-port#readme",
+          "buildVersion": "18",
+          "marketingVersion": "build 18",
+          "date": "2026-12-25T20:50:46Z",
+          "localizedDescription": "Build 18 · 2026-12-25: the newest build, rebuilt on every change.\n\nFull guide: https://github.com/sithewok13-dev/conker-port#readme",
           "downloadURL": "https://github.com/sithewok13-dev/conker-port/releases/download/ios-latest/Conker-iOS-0.3.3.ipa",
-          "size": 15770526,
-          "sha256": "fdbd453de9e090c8f38a64446adfda5d783bba8fcc317e2ebd981eeaf56c151f",
+          "size": 15770226,
+          "sha256": "7cec82929e40349130f4094f18b25b6b6823eb1160be5798e2d1da60d5850747",
           "minOSVersion": "16.0"
         }
       ],
@@ -35,10 +35,10 @@
         "privacy": {}
       },
       "version": "0.3.3",
-      "versionDate": "2026-12-25T19:51:14Z",
-      "versionDescription": "Build 16 · 2026-12-25: the newest build, rebuilt on every change.\n\nFull guide: https://github.com/sithewok13-dev/conker-port#readme",
+      "versionDate": "2026-12-25T20:50:46Z",
+      "versionDescription": "Build 18 · 2026-12-25: the newest build, rebuilt on every change.\n\nFull guide: https://github.com/sithewok13-dev/conker-port#readme",
       "downloadURL": "https://github.com/sithewok13-dev/conker-port/releases/download/ios-latest/Conker-iOS-0.3.3.ipa",
-      "size": 15770526
+      "size": 15770226
     }
   ],
   "news": []
