@@ -49,8 +49,11 @@ function(conker_apply_patches repo)
     endforeach()
 endfunction()
 
-# Conker's own changes to the runtime (save states, audio, scheduling).
-conker_apply_patches("${CONKER_RUNTIME_DIR}" "${CONKER_CBFD_DIR}/recomp/n64modernruntime.patch")
+# Conker's own changes to the runtime (save states, audio, scheduling), then the iOS ones
+# (patches/n64modernruntime: the main loop waits in the run loop, not asleep).
+file(GLOB runtime_ios_patches "${CMAKE_CURRENT_SOURCE_DIR}/patches/n64modernruntime/*.patch")
+list(SORT runtime_ios_patches)
+conker_apply_patches("${CONKER_RUNTIME_DIR}" "${CONKER_CBFD_DIR}/recomp/n64modernruntime.patch" ${runtime_ios_patches})
 
 # ultramodern + librecomp (and N64Recomp/LiveRecomp, which librecomp links).
 # Mods are not used on iOS: LiveRecomp's JIT and code patching can't run there.

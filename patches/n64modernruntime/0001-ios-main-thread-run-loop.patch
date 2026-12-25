@@ -1,0 +1,41 @@
+diff --git a/librecomp/src/recomp.cpp b/librecomp/src/recomp.cpp
+index e061d59..82f6105 100644
+--- a/librecomp/src/recomp.cpp
++++ b/librecomp/src/recomp.cpp
+@@ -33,6 +33,17 @@
+ #    include <sys/mman.h>
+ #endif
+ 
++#if defined(__APPLE__)
++#    include <TargetConditionals.h>
++#endif
++#if defined(__APPLE__) && TARGET_OS_IPHONE
++// iOS: the main loop below runs on the app's main thread (SDL's UIKit app calls the game's main
++// there). CoreFoundation's run loop, declared as CFRunLoop.h has it, to keep MacTypes.h's names
++// out of this file.
++extern "C" const struct __CFString* const kCFRunLoopDefaultMode;
++extern "C" int32_t CFRunLoopRunInMode(const struct __CFString* mode, double seconds, unsigned char returnAfterSourceHandled);
++#endif
++
+ #if defined(_WIN32)
+ #define PATHFMT "%ls"
+ #else
+@@ -1005,7 +1016,18 @@ void recomp::start(const recomp::Configuration& cfg) {
+     parse_cli(cfg.argc, cfg.argv);
+ 
+     while (!exited) {
++#if defined(__APPLE__) && TARGET_OS_IPHONE
++        // The millisecond is spent in the main run loop, not asleep. A main thread that sleeps
++        // between event pumps never lets UIKit see it idle, and UIKit then holds touches back
++        // for seconds (seen in other iOS game ports). A touch, or any other event, ends the
++        // wait early, and the events are pumped right after. 1 is kCFRunLoopRunFinished:
++        // nothing to run in the mode, so wait as before.
++        if (CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.001, 1) == 1) {
++            ultramodern::sleep_milliseconds(1);
++        }
++#else
+         ultramodern::sleep_milliseconds(1);
++#endif
+         if (gfx_callbacks.update_gfx != nullptr) {
+             gfx_callbacks.update_gfx(gfx_data);
+         }
