@@ -19,14 +19,14 @@
       "screenshots": [],
       "versions": [
         {
-          "version": "0.3.4",
-          "buildVersion": "21",
-          "marketingVersion": "build 21",
-          "date": "2027-01-02T02:52:34Z",
-          "localizedDescription": "Build 21 · 2027-01-02: the newest build, rebuilt on every change.\n\nFull guide: https://github.com/sithewok13-dev/conker-port#readme",
-          "downloadURL": "https://github.com/sithewok13-dev/conker-port/releases/download/ios-latest/Conker-iOS-0.3.4.ipa",
-          "size": 15773681,
-          "sha256": "a012b4486ae8e883214d8b86d55f7b81307fcc934934f1cd24e9d2db32ba6836",
+          "version": "0.4.0",
+          "buildVersion": "26",
+          "marketingVersion": "build 26",
+          "date": "2027-01-02T19:33:34Z",
+          "localizedDescription": "Build 26 · 2027-01-02: the newest build, rebuilt on every change.\n\nFull guide: https://github.com/sithewok13-dev/conker-port#readme",
+          "downloadURL": "https://github.com/sithewok13-dev/conker-port/releases/download/ios-latest/Conker-iOS-0.4.0.ipa",
+          "size": 16353066,
+          "sha256": "f6348ab8ebb435df6f2291696d094d347bb47fa9a3544ffc2251ab51e5129a96",
           "minOSVersion": "16.0"
         }
       ],
@@ -34,11 +34,11 @@
         "entitlements": [],
         "privacy": {}
       },
-      "version": "0.3.4",
-      "versionDate": "2027-01-02T02:52:34Z",
-      "versionDescription": "Build 21 · 2027-01-02: the newest build, rebuilt on every change.\n\nFull guide: https://github.com/sithewok13-dev/conker-port#readme",
-      "downloadURL": "https://github.com/sithewok13-dev/conker-port/releases/download/ios-latest/Conker-iOS-0.3.4.ipa",
-      "size": 15773681
+      "version": "0.4.0",
+      "versionDate": "2027-01-02T19:33:34Z",
+      "versionDescription": "Build 26 · 2027-01-02: the newest build, rebuilt on every change.\n\nFull guide: https://github.com/sithewok13-dev/conker-port#readme",
+      "downloadURL": "https://github.com/sithewok13-dev/conker-port/releases/download/ios-latest/Conker-iOS-0.4.0.ipa",
+      "size": 16353066
     }
   ],
   "news": []
