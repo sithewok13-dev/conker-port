@@ -1,9 +1,11 @@
 // On-screen N64 controller, tray and gyro (see touch_controls.h). Carried over from
-// sote-ios's touch_controls.mm, without SotE's own extras (photos, cheats, level select,
-// its menus), and fed into CBFD-Recompiled's input instead of SotE-Recomp's.
+// sote-ios's touch_controls.mm, without SotE's photos and its menus, and fed into
+// CBFD-Recompiled's input instead of SotE-Recomp's. The CHEAT button, its menu and the LEVEL
+// list are Conker's own (conker_ios_game.cpp applies them in the game).
 
 #import "touch_controls.h"
 
+#import <AudioToolbox/AudioToolbox.h>
 #import <CoreMotion/CoreMotion.h>
 
 #include <algorithm>
@@ -52,6 +54,9 @@ namespace {
     constexpr CGFloat TrayRadius = 20.0;
     constexpr CGFloat TrayStep = 80.0;
     constexpr double ToastTime = 1.6;
+    // The CHEAT button: held this long, the cheat goes on or off; a tap opens its menu.
+    constexpr double CheatHold = 0.5;
+    constexpr CGFloat CheatRadius = 28.0;
 
     // Look: mouse pixels per point dragged, and per degree the phone turns, both times SENS.
     // CBFD-Recompiled turns 0.1 degrees per mouse pixel at 100% Mouse: Sensitivity (the iOS
@@ -62,8 +67,8 @@ namespace {
     constexpr double LookSens[] = { 1.0, 1.5, 2.0, 3.0, 4.0 };
     constexpr int LookSensCount = 5;
 
-    enum class Kind { N64, Menu, Tray };
-    enum class TrayItem { None, Gyro, Sens, Opacity, Dpad, Fps };
+    enum class Kind { N64, Menu, Tray, Cheat };
+    enum class TrayItem { None, Gyro, Sens, Opacity, Dpad, Fps, Cheat, Level };
     enum class GyroMode { Off = 0, Touch = 1, Always = 2 };
     enum class Role { None, Stick, RightStick, Look, Control };
 
@@ -81,6 +86,7 @@ namespace {
         CAShapeLayer *shape;
         CATextLayer *text;
         CAShapeLayer *ring;
+        CALayer *image;
     };
 
     struct TouchState {
@@ -92,6 +98,41 @@ namespace {
         bool moved = false;
         bool fired = false;
     };
+
+    // The cheat menu's rows (their bits are conker::ios::Cheat's) and the button's pictures (the
+    // owner's art, Assets.xcassets: lit for on, grey for off).
+    struct CheatRow {
+        uint32_t bit;
+        NSString *name;
+        NSString *detail;
+    };
+    NSArray<NSString *> *CheatPictures() {
+        return @[ @"CheatCash", @"CheatPint", @"CheatChocolate" ];
+    }
+    NSArray<NSString *> *CheatPictureNames() {
+        return @[ @"Wad of cash", @"Pint", @"Chocolate" ];
+    }
+
+    // The level list's chapters, in the game's order, by their scenes' indexes in the game's table
+    // (the names of the scenes are the game's own, read from it).
+    struct Chapter {
+        NSString *name;
+        std::vector<std::pair<int, int>> ranges;
+    };
+    const std::vector<Chapter> &Chapters() {
+        static const std::vector<Chapter> chapters = {
+            { @"Hungover", { { 0x00, 0x09 } } },
+            { @"Windy", { { 0x0A, 0x3B } } },
+            { @"Barn Boys", { { 0x3C, 0x44 } } },
+            { @"Bats Tower", { { 0x45, 0x56 } } },
+            { @"Sloprano", { { 0x75, 0x81 } } },
+            { @"Uga Buga", { { 0x57, 0x74 }, { 0x82, 0x89 } } },
+            { @"Spooky", { { 0xA6, 0xAE } } },
+            { @"It's War", { { 0x8A, 0xA5 } } },
+            { @"The Heist", { { 0xAF, 0xB6 } } },
+        };
+        return chapters;
+    }
 
     CGFloat distance(CGPoint a, CGPoint b) {
         return std::hypot(a.x - b.x, a.y - b.y);
@@ -181,6 +222,17 @@ namespace {
     uint16_t _pressed;
     CGFloat _opacity;
     bool _showDpad;
+
+    // The cheat: the button shown (remembered), the cheat on (off at each launch), the menu's
+    // switches (remembered) and the button's picture (remembered). The cheat menu and the level
+    // list hold the game still while they're open.
+    bool _cheatButton;
+    bool _cheatOn;
+    uint32_t _cheatRows;
+    int _cheatPicture;
+    UIView *_cheatMenu;
+    UIView *_levelPanel;
+    int _lastLevel;
 }
 
 // "build 80 · Nov 9", from the keys the cloud build writes into Info.plist; "build dev" without them.
@@ -236,7 +288,11 @@ static NSString *appVersionText(void) {
         { Kind::Tray, 0, TrayItem::Opacity, @"", white, TrayRadius, true },
         { Kind::Tray, 0, TrayItem::Dpad, @"", white, TrayRadius, true },
         { Kind::Tray, 0, TrayItem::Fps, @"", white, TrayRadius, true },
+        { Kind::Tray, 0, TrayItem::Cheat, @"", white, TrayRadius, true },
+        { Kind::Tray, 0, TrayItem::Level, @"", white, TrayRadius, true },
+        { Kind::Cheat, 0, TrayItem::None, @"", white, CheatRadius, false },
     };
+    _lastLevel = -1;
 
     _trayBacking = [[UIView alloc] init];
     _trayBacking.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.55];
@@ -354,7 +410,13 @@ static NSString *appVersionText(void) {
         @"iosTouchShowDpad": @NO,
         @"iosTouchShowFps": @NO,
         @"iosTouchMaxFps": @60,
+        @"iosCheatButton": @NO,
+        @"iosCheatRows": @(conker::ios::CheatGodMode | conker::ios::CheatLives),
+        @"iosCheatPicture": @0,
     }];
+    _cheatButton = [defaults boolForKey:@"iosCheatButton"];
+    _cheatRows = uint32_t([defaults integerForKey:@"iosCheatRows"]);
+    _cheatPicture = int([defaults integerForKey:@"iosCheatPicture"]) % int(CheatPictures().count);
     gyroMode.store(int([defaults integerForKey:@"iosTouchGyroMode"]) % 3);
     gyroSensIndex.store(int([defaults integerForKey:@"iosTouchGyroSens"]) % LookSensCount);
     _opacity = std::clamp(CGFloat([defaults doubleForKey:@"iosTouchOpacity"]), CGFloat(0.2), CGFloat(1.0));
@@ -371,6 +433,9 @@ static NSString *appVersionText(void) {
     [defaults setBool:_showDpad forKey:@"iosTouchShowDpad"];
     [defaults setBool:_showFps forKey:@"iosTouchShowFps"];
     [defaults setInteger:_maxFps forKey:@"iosTouchMaxFps"];
+    [defaults setBool:_cheatButton forKey:@"iosCheatButton"];
+    [defaults setInteger:_cheatRows forKey:@"iosCheatRows"];
+    [defaults setInteger:_cheatPicture forKey:@"iosCheatPicture"];
 }
 
 - (CATextLayer *)textLayer:(CGFloat)size {
@@ -397,6 +462,15 @@ static NSString *appVersionText(void) {
     control.ring.strokeColor = RingBlue().CGColor;
     control.ring.lineWidth = 3.0;
     control.ring.strokeEnd = 0.0;
+    if (control.kind == Kind::Cheat) {
+        // The picture fills the button; its hold ring is gold.
+        control.image = [CALayer layer];
+        control.image.contentsGravity = kCAGravityResizeAspect;
+        control.image.contentsScale = UIScreen.mainScreen.scale;
+        [control.group insertSublayer:control.image below:control.ring];
+        control.ring.strokeColor = Gold().CGColor;
+        control.ring.lineWidth = 4.0;
+    }
     [control.group addSublayer:control.ring];
     [self.layer addSublayer:control.group];
 }
@@ -473,6 +547,8 @@ static NSString *appVersionText(void) {
                 }
                 break;
             case Kind::Menu: control.center = CGPointMake(midX, bottom - 16); break;
+            // Along the top, left of R.
+            case Kind::Cheat: control.center = CGPointMake(right - 44 - 84, top + 30); break;
             case Kind::Tray:
                 control.center = CGPointMake(trayX + (trayIndex - (trayCount - 1) / 2.0) * trayStep, trayY);
                 trayIndex++;
@@ -534,6 +610,9 @@ static NSString *appVersionText(void) {
         control.ring.path = [UIBezierPath bezierPathWithArcCenter:CGPointMake(CGRectGetMidX(bounds), CGRectGetMidY(bounds))
             radius:control.radius - 0.75 startAngle:-M_PI_2 endAngle:3 * M_PI_2 clockwise:YES].CGPath;
     }
+    if (control.image != nil) {
+        control.image.frame = bounds;
+    }
     const CGFloat textHeight = control.text.fontSize * 1.25;
     control.text.frame = CGRectMake(0, (bounds.size.height - textHeight) / 2, bounds.size.width, textHeight);
     [CATransaction commit];
@@ -549,7 +628,10 @@ static NSString *appVersionText(void) {
             }
             return true;
         case Kind::Menu: return true;
-        case Kind::Tray: return _trayOpen;
+        case Kind::Tray:
+            // LEVEL only in a single-player game in play.
+            return _trayOpen && ((control.tray != TrayItem::Level) || conker::ios::single_player_in_play());
+        case Kind::Cheat: return _cheatButton;
     }
 
     return false;
@@ -561,6 +643,8 @@ static NSString *appVersionText(void) {
         case TrayItem::Dpad: return _showDpad;
         case TrayItem::Opacity: return !_opacityRow.hidden;
         case TrayItem::Fps: return _showFps;
+        case TrayItem::Cheat: return _cheatButton;
+        case TrayItem::Level: return _cheatOn;
         default: return false;
     }
 }
@@ -574,6 +658,8 @@ static NSString *appVersionText(void) {
         case TrayItem::Opacity: return [NSString stringWithFormat:@"OPACITY\n%d%%", int(std::lround(_opacity * 100))];
         case TrayItem::Dpad: return _showDpad ? @"D-PAD\nON" : @"D-PAD\nOFF";
         case TrayItem::Fps: return [NSString stringWithFormat:@"FPS\n%d", _maxFps];
+        case TrayItem::Cheat: return @"CHEAT";
+        case TrayItem::Level: return @"LEVEL";
         default: return @"";
     }
 }
@@ -605,6 +691,14 @@ static NSString *appVersionText(void) {
             if ([self trayItemOn:control.tray]) {
                 border = Gold();
             }
+        }
+        else if (control.kind == Kind::Cheat) {
+            NSString *picture = CheatPictures()[_cheatPicture];
+            UIImage *image = [UIImage imageNamed:(_cheatOn ? picture : [picture stringByAppendingString:@"Off"])];
+            control.image.contents = (__bridge id)image.CGImage;
+            control.group.opacity = float(std::max(_opacity, CGFloat(0.6)));
+            border = UIColor.clearColor;
+            fillAlpha = 0.0;
         }
         else {
             const CGFloat alpha = (held ? 1.0 : IdleAlpha) * _opacity;
@@ -674,6 +768,11 @@ static NSString *appVersionText(void) {
     const CFTimeInterval now = CACurrentMediaTime();
     for (UITouch *touch in touches) {
         const CGPoint p = [touch locationInView:self];
+        if ((_cheatMenu != nil) || (_levelPanel != nil)) {
+            // A touch off the open menu or list closes it and does nothing else.
+            [self closePanels];
+            continue;
+        }
         TouchState state;
         state.start = p;
         state.last = p;
@@ -781,6 +880,9 @@ static NSString *appVersionText(void) {
         case Kind::Tray:
             [self useTray:control.tray];
             break;
+        case Kind::Cheat:
+            [self openCheatMenu];
+            break;
         default:
             break;
     }
@@ -812,6 +914,10 @@ static NSString *appVersionText(void) {
                 [self showToast:(_maxFps == 120) ? @"120 FPS: smoother, uses more battery" : @"60 FPS: cooler, uses less battery"];
             }
             break;
+        case Kind::Cheat:
+            [haptic impactOccurred];
+            [self setCheatOn:!_cheatOn];
+            break;
         default:
             break;
     }
@@ -821,6 +927,7 @@ static NSString *appVersionText(void) {
     switch (control.kind) {
         case Kind::Menu: return MenuHold;
         case Kind::Tray: return ((control.tray == TrayItem::Opacity) || (control.tray == TrayItem::Fps)) ? MenuHold : 0.0;
+        case Kind::Cheat: return CheatHold;
         default: return 0.0;
     }
 }
@@ -859,6 +966,15 @@ static NSString *appVersionText(void) {
             _showFps = !_showFps;
             _fpsTime = 0;
             break;
+        case TrayItem::Cheat:
+            // Shows the CHEAT button and switches the cheat on; again, leaves cheat mode.
+            _cheatButton = !_cheatButton;
+            [self setCheatOn:_cheatButton];
+            break;
+        case TrayItem::Level:
+            [self closeTray];
+            [self openLevelList];
+            break;
         default:
             break;
     }
@@ -876,6 +992,220 @@ static NSString *appVersionText(void) {
     [self saveSettings];
 }
 
+#pragma mark - Cheat and level list
+
+// On: the game's counters are kept (the menu's switches), the picture lights and the sound plays;
+// off: grey, silent.
+- (void)setCheatOn:(bool)on {
+    _cheatOn = on;
+    conker::ios::set_cheats(on ? _cheatRows : 0);
+    if (on) {
+        AudioServicesPlaySystemSound(1025);
+        [self showToast:@"Cheat on"];
+    }
+    else {
+        [self showToast:@"Cheat off"];
+    }
+    [self saveSettings];
+    [self refresh];
+}
+
+- (const Control *)cheatControl {
+    for (const Control &control : _controls) {
+        if (control.kind == Kind::Cheat) {
+            return &control;
+        }
+    }
+    return nullptr;
+}
+
+- (UIView *)panelWithWidth:(CGFloat)width {
+    UIView *panel = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 100)];
+    panel.backgroundColor = [UIColor colorWithWhite:0.04 alpha:0.92];
+    panel.layer.cornerRadius = 16;
+    panel.layer.borderWidth = 1.5;
+    panel.layer.borderColor = Gold().CGColor;
+    return panel;
+}
+
+- (UILabel *)label:(NSString *)text size:(CGFloat)size bold:(bool)bold color:(UIColor *)color {
+    UILabel *label = [[UILabel alloc] init];
+    label.text = text;
+    label.font = bold ? [UIFont boldSystemFontOfSize:size] : [UIFont systemFontOfSize:size];
+    label.textColor = color;
+    return label;
+}
+
+// Under CHEAT: one row per switch (its name, what it does, ON or OFF in gold). A row's tap switches it
+// and the menu stays open; a touch elsewhere closes it. The game holds still while it's open.
+- (void)openCheatMenu {
+    [self closePanels];
+    const Control *cheat = [self cheatControl];
+    if (cheat == nullptr) {
+        return;
+    }
+    const std::vector<CheatRow> rows = {
+        { conker::ios::CheatGodMode, @"God Mode", @"Conker's chocolate stays full" },
+        { conker::ios::CheatLives, @"Infinite Lives", @"The squirrel tails stay at 9" },
+        { conker::ios::CheatWallet, @"Full Wallet", @"At least $9999 for everything that costs cash" },
+        { 0, @"Button", @"The CHEAT button's picture" },
+    };
+    const CGFloat width = std::min(CGFloat(380), self.bounds.size.width - 40), rowHeight = 56;
+    UIView *panel = [self panelWithWidth:width];
+    UILabel *title = [self label:@"CHEATS" size:15 bold:true color:Gold()];
+    title.frame = CGRectMake(16, 8, width - 32, 24);
+    [panel addSubview:title];
+    CGFloat y = 38;
+    for (size_t i = 0; i < rows.size(); i++) {
+        UIButton *row = [UIButton buttonWithType:UIButtonTypeCustom];
+        row.frame = CGRectMake(0, y, width, rowHeight);
+        row.tag = NSInteger(i);
+        [row addTarget:self action:@selector(cheatRowTapped:) forControlEvents:UIControlEventTouchUpInside];
+        UIView *line = [[UIView alloc] initWithFrame:CGRectMake(12, 0, width - 24, 1)];
+        line.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.12];
+        line.userInteractionEnabled = NO;
+        [row addSubview:line];
+        UILabel *name = [self label:rows[i].name size:16 bold:true color:UIColor.whiteColor];
+        name.frame = CGRectMake(16, 8, width - 130, 22);
+        UILabel *detail = [self label:rows[i].detail size:12 bold:false color:[UIColor colorWithWhite:1.0 alpha:0.6]];
+        detail.frame = CGRectMake(16, 30, width - 130, 18);
+        const bool on = (rows[i].bit != 0) && ((_cheatRows & rows[i].bit) != 0);
+        NSString *state = (rows[i].bit != 0) ? (on ? @"ON" : @"OFF") : CheatPictureNames()[_cheatPicture];
+        UILabel *value = [self label:state size:(rows[i].bit != 0 ? 17 : 14) bold:true
+            color:(rows[i].bit == 0 || on) ? Gold() : [UIColor colorWithWhite:1.0 alpha:0.4]];
+        value.textAlignment = NSTextAlignmentRight;
+        value.frame = CGRectMake(width - 124, 0, 108, rowHeight);
+        for (UILabel *label in @[ name, detail, value ]) {
+            label.userInteractionEnabled = NO;
+            [row addSubview:label];
+        }
+        [panel addSubview:row];
+        y += rowHeight;
+    }
+    panel.frame = CGRectMake(std::max(CGFloat(20), std::min(cheat->center.x - width / 2, self.bounds.size.width - width - 20)),
+        cheat->center.y + CheatRadius + 8, width, y + 6);
+    _cheatMenu = panel;
+    [self addSubview:panel];
+    conker::ios::set_game_held(true);
+}
+
+- (void)cheatRowTapped:(UIButton *)row {
+    static const uint32_t bits[] = { conker::ios::CheatGodMode, conker::ios::CheatLives, conker::ios::CheatWallet, 0 };
+    const uint32_t bit = bits[row.tag];
+    if (bit != 0) {
+        _cheatRows ^= bit;
+        conker::ios::set_cheats(_cheatOn ? _cheatRows : 0);
+    }
+    else {
+        _cheatPicture = (_cheatPicture + 1) % int(CheatPictures().count);
+    }
+    [self saveSettings];
+    [self refresh];
+    [self openCheatMenu];
+}
+
+// The game's story scenes by chapter, with their own names; the one being played ticked. A tap starts
+// that scene fresh (with the cheat on, its switches apply there too); X or a touch off it closes it.
+- (void)openLevelList {
+    [self closePanels];
+    const std::vector<conker::ios::Scene> scenes = conker::ios::story_scenes();
+    if (scenes.empty()) {
+        return;
+    }
+    const int room = conker::ios::current_room_in_play();
+    int ticked = -1;
+    for (const auto &scene : scenes) {
+        if (scene.index == _lastLevel && scene.room == room) {
+            ticked = scene.index;
+        }
+    }
+    for (const auto &scene : scenes) {
+        if (ticked < 0 && scene.room == room) {
+            ticked = scene.index;
+        }
+    }
+
+    const CGFloat width = std::min(CGFloat(460), self.bounds.size.width - 40);
+    const CGFloat height = self.bounds.size.height - self.safeAreaInsets.top - self.safeAreaInsets.bottom - 40;
+    UIView *panel = [self panelWithWidth:width];
+    panel.frame = CGRectMake(CGRectGetMidX(self.bounds) - width / 2, self.safeAreaInsets.top + 20, width, height);
+    UILabel *title = [self label:@"LEVELS" size:15 bold:true color:Gold()];
+    title.frame = CGRectMake(16, 10, width - 80, 24);
+    [panel addSubview:title];
+    UIButton *close = [UIButton buttonWithType:UIButtonTypeSystem];
+    [close setTitle:@"✕" forState:UIControlStateNormal];
+    close.titleLabel.font = [UIFont boldSystemFontOfSize:20];
+    close.tintColor = UIColor.whiteColor;
+    close.frame = CGRectMake(width - 52, 2, 48, 40);
+    [close addTarget:self action:@selector(closePanels) forControlEvents:UIControlEventTouchUpInside];
+    [panel addSubview:close];
+
+    UIScrollView *list = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 44, width, height - 50)];
+    list.indicatorStyle = UIScrollViewIndicatorStyleWhite;
+    CGFloat y = 0, tickedY = -1;
+    for (const Chapter &chapter : Chapters()) {
+        std::vector<const conker::ios::Scene *> inChapter;
+        for (const auto &range : chapter.ranges) {
+            for (const auto &scene : scenes) {
+                if (scene.index >= range.first && scene.index <= range.second) {
+                    inChapter.push_back(&scene);
+                }
+            }
+        }
+        if (inChapter.empty()) {
+            continue;
+        }
+        UILabel *header = [self label:chapter.name size:16 bold:true color:Gold()];
+        header.frame = CGRectMake(16, y + 6, width - 32, 24);
+        [list addSubview:header];
+        y += 34;
+        for (const conker::ios::Scene *scene : inChapter) {
+            UIButton *row = [UIButton buttonWithType:UIButtonTypeCustom];
+            row.frame = CGRectMake(0, y, width, 40);
+            row.tag = scene->index;
+            [row addTarget:self action:@selector(levelTapped:) forControlEvents:UIControlEventTouchUpInside];
+            UILabel *name = [self label:[NSString stringWithUTF8String:scene->name.c_str()] ?: @"?" size:15 bold:false color:UIColor.whiteColor];
+            name.frame = CGRectMake(36, 0, width - 90, 40);
+            name.userInteractionEnabled = NO;
+            [row addSubview:name];
+            if (scene->index == ticked) {
+                UILabel *tick = [self label:@"✓" size:20 bold:true color:Gold()];
+                tick.frame = CGRectMake(width - 46, 0, 30, 40);
+                tick.userInteractionEnabled = NO;
+                [row addSubview:tick];
+                tickedY = y;
+            }
+            [list addSubview:row];
+            y += 40;
+        }
+    }
+    list.contentSize = CGSizeMake(width, y + 8);
+    if (tickedY >= 0) {
+        list.contentOffset = CGPointMake(0, std::max(CGFloat(0), std::min(tickedY - 80, list.contentSize.height - list.bounds.size.height)));
+    }
+    [panel addSubview:list];
+    _levelPanel = panel;
+    [self addSubview:panel];
+    conker::ios::set_game_held(true);
+}
+
+- (void)levelTapped:(UIButton *)row {
+    _lastLevel = int(row.tag);
+    [self closePanels];
+    conker::ios::start_scene(_lastLevel);
+    if (_cheatOn) {
+        conker::ios::set_cheats(_cheatRows);
+    }
+}
+
+- (void)closePanels {
+    [_cheatMenu removeFromSuperview];
+    [_levelPanel removeFromSuperview];
+    _cheatMenu = nil;
+    _levelPanel = nil;
+    conker::ios::set_game_held(false);
+}
+
 - (void)showToast:(NSString *)text {
     _toast.text = text;
     [self sizeToast];
@@ -889,6 +1219,11 @@ static NSString *appVersionText(void) {
         return nil;
     }
 
+    for (UIView *panel in @[ _cheatMenu ?: (id)NSNull.null, _levelPanel ?: (id)NSNull.null ]) {
+        if ([panel isKindOfClass:UIView.class] && CGRectContainsPoint(panel.frame, point)) {
+            return [panel hitTest:[self convertPoint:point toView:panel] withEvent:event];
+        }
+    }
     if (!_opacityRow.hidden && CGRectContainsPoint(_opacityRow.frame, point)) {
         return [_opacityRow hitTest:[self convertPoint:point toView:_opacityRow] withEvent:event];
     }
@@ -923,6 +1258,7 @@ static NSString *appVersionText(void) {
             _stickTouch = nil;
             _rightTouch = nil;
             [self closeTray];
+            [self closePanels];
         }
         [self updateGyroRunning];
         [self refresh];

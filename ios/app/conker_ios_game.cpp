@@ -12,6 +12,8 @@
 #include <chrono>
 #include <cstdio>
 #include <exception>
+#include <mutex>
+#include <thread>
 
 #if defined(__APPLE__)
 #include <mach/mach.h>
@@ -242,4 +244,116 @@ extern "C" void conker_skip_cutscene_result(uint8_t* rdram, recomp_context* ctx)
     cutscene_seen = 0;
     ctx->r2 = 1;
     std::fprintf(stderr, "[ios] cutscene skipped (room %02X)\n", (uint32_t)MEM_W(0, current_room));
+}
+
+// The cheat, the held game and the level list (the touch controls' CHEAT and LEVEL).
+//
+// Each game frame (func_1501BBB8, which reads the controllers once a frame, at its return: the hook
+// patches/cbfd-recomp/0001 adds; CBFD-Recompiled's mods/cheats hooks the same function), the chosen
+// cheats rewrite player 1's counters, as that mod and the well-known GameShark codes for the US
+// version do: health is gObjects[0]'s chocolate count, lives and cash are fields of the per-player
+// stats at D_800D2138. Health 0 means Conker is already dying (a fall, drowning): he isn't revived
+// halfway through that. A scene is started the way the Chapters menu starts one (func_151E30C4's
+// chapter path, from the bar's menu or from play): D_8008FDB4 set, the scene's index in the halfword
+// D_8008FDAC, then the deferred call D_800E0A88 with D_800E0B94 = 7 and D_8008FD74 = 3.
+namespace {
+    std::atomic<uint32_t> cheats{ 0 };
+    std::atomic<bool> game_held{ false };
+    std::atomic<int> scene_wanted{ -1 };
+
+    constexpr int32_t health = (int32_t)0x800CC49A;
+    constexpr int32_t lives = (int32_t)0x800D2144;
+    constexpr int32_t cash = (int32_t)0x800D2148;
+    constexpr int max_health = 6, max_lives = 9;
+    constexpr int32_t full_cash = 9999;
+    constexpr int32_t scene_table = (int32_t)0x80087430; // D_80087430: 204 entries of 20 bytes
+    constexpr int scene_count = 0xCC;
+    constexpr int first_multiplayer_scene = 0xB7;         // "MP Heist" and on
+    constexpr uint32_t room_logos = 0x25, room_opening = 0x21;
+
+    bool story_room(uint8_t* rdram) {
+        const uint32_t room = (uint32_t)MEM_W(0, current_room);
+        return room != room_logos && room != room_opening && room != bar;
+    }
+}
+
+void conker::ios::set_cheats(uint32_t value) {
+    cheats = value;
+}
+
+void conker::ios::set_game_held(bool held) {
+    game_held = held;
+}
+
+void conker::ios::start_scene(int index) {
+    if (index >= 0 && index < first_multiplayer_scene) {
+        scene_wanted = index;
+        game_held = false;
+    }
+}
+
+int conker::ios::current_room_in_play() {
+    uint8_t* rdram = game_rdram.load();
+    return rdram != nullptr ? (int)(uint32_t)MEM_W(0, current_room) : -1;
+}
+
+bool conker::ios::single_player_in_play() {
+    uint8_t* rdram = game_rdram.load();
+    return rdram != nullptr && skip_state.load() == Skip::Done && story_room(rdram);
+}
+
+std::vector<conker::ios::Scene> conker::ios::story_scenes() {
+    std::vector<Scene> scenes;
+    uint8_t* rdram = game_rdram.load();
+    if (rdram == nullptr) {
+        return scenes;
+    }
+    for (int i = 0; i < first_multiplayer_scene && i < scene_count; i++) {
+        const int32_t entry = scene_table + i * 20;
+        const int32_t name = MEM_W(0, entry);
+        if (name == 0) {
+            continue;
+        }
+        std::string text;
+        for (int32_t c = 0; c < 48; c++) {
+            const char ch = (char)MEM_BU(c, name);
+            if (ch == '\0') {
+                break;
+            }
+            text += ch;
+        }
+        if (!text.empty()) {
+            scenes.push_back({ i, (int)(((uint32_t)MEM_W(8, entry) >> 16) & 0xFF), text });
+        }
+    }
+    return scenes;
+}
+
+extern "C" void conker_cheat_frame(uint8_t* rdram, recomp_context* ctx) {
+    game_rdram = rdram;
+    const int wanted = scene_wanted.exchange(-1);
+    if (wanted >= 0) {
+        MEM_B(0, (int32_t)0x8008FDB4) = 1;
+        MEM_H(0, (int32_t)0x8008FDAC) = (int16_t)wanted;
+        MEM_B(0, (int32_t)0x800E0B94) = 7;
+        MEM_B(0, (int32_t)0x8008FD74) = 3;
+        MEM_W(0, (int32_t)0x800E0A88) = (int32_t)0x151E30C4;
+        std::fprintf(stderr, "[ios] level: scene %02X started\n", wanted);
+    }
+    const uint32_t on = cheats.load();
+    if (on != 0 && story_room(rdram)) {
+        if ((on & conker::ios::CheatGodMode) && MEM_BU(0, health) != 0 && MEM_BU(0, health) < max_health) {
+            MEM_B(0, health) = max_health;
+        }
+        if ((on & conker::ios::CheatLives) && MEM_BU(0, lives) < max_lives) {
+            MEM_B(0, lives) = max_lives;
+        }
+        if ((on & conker::ios::CheatWallet) && MEM_W(0, cash) < full_cash) {
+            MEM_W(0, cash) = full_cash;
+        }
+    }
+    // A menu of the touch controls is open: the game's frame waits (the screen keeps its last one).
+    while (game_held.load() && scene_wanted.load() < 0) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(8));
+    }
 }

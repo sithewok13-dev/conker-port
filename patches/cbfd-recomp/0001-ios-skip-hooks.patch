@@ -2,7 +2,7 @@ diff --git a/conker.toml b/conker.toml
 index decf772..ccd0728 100644
 --- a/conker.toml
 +++ b/conker.toml
-@@ -771,3 +771,23 @@ text = "{ extern void conker_bubble_end(uint8_t*, recomp_context*); conker_bubbl
+@@ -771,3 +771,30 @@ text = "{ extern void conker_bubble_end(uint8_t*, recomp_context*); conker_bubbl
  func = "func_15085710"
  before_vram = 0x15085710
  text = "{ extern void conker_stat_change(uint8_t*, recomp_context*); conker_stat_change(rdram, ctx); }"
@@ -26,3 +26,10 @@ index decf772..ccd0728 100644
 +func = "func_1501E05C"
 +before_vram = 0x1501E1A4
 +text = "{ extern void conker_skip_cutscene_result(uint8_t*, recomp_context*); conker_skip_cutscene_result(rdram, ctx); }"
++
++# The touch controls' cheat, held game and level start, once a game frame: func_1501BBB8 (it reads
++# the controllers once a frame; CBFD-Recompiled's mods/cheats hooks it too), as it begins.
++[[patches.hook]]
++func = "func_1501BBB8"
++before_vram = 0x1501BBB8
++text = "{ extern void conker_cheat_frame(uint8_t*, recomp_context*); conker_cheat_frame(rdram, ctx); }"
