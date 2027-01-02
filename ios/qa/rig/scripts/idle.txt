@@ -1,0 +1,8 @@
+# A long session at the bar's menu with small inputs now and then (leaves --seconds to end the run).
+wait_room 0x1D 3000
+repeat 100000
+  wait 900
+  press DD 2
+  wait 30
+  press DU 2
+end

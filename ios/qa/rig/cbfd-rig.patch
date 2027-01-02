@@ -1,0 +1,144 @@
+diff --git a/host/CMakeLists.txt b/host/CMakeLists.txt
+index abfe53e..9749a8a 100644
+--- a/host/CMakeLists.txt
++++ b/host/CMakeLists.txt
+@@ -105,6 +105,20 @@ target_include_directories(ConkerRecomp PRIVATE
+ )
+ target_link_libraries(ConkerRecomp PRIVATE RecompiledFuncs librecomp ultramodern)
+ 
++# The QA rig (conker-ios ios/qa/rig): the iOS app's game hooks (Skip Intro, tap to skip) and the rig's
++# own, from CONKER_IOS_DIR. With -fsanitize=address in CMAKE_C_FLAGS and CMAKE_CXX_FLAGS (the rig's
++# setup.sh), CONKER_RIG_ASAN leaves the recompiled game code out of it: its memory is the mapped RDRAM.
++set(CONKER_IOS_DIR "" CACHE PATH "conker-ios's checkout, for the QA rig")
++option(CONKER_RIG_ASAN "AddressSanitizer for the QA rig" OFF)
++if (CONKER_IOS_DIR)
++    target_sources(ConkerRecomp PRIVATE "${CONKER_IOS_DIR}/ios/app/conker_ios_game.cpp" "${CONKER_IOS_DIR}/ios/qa/rig/rig.cpp")
++    target_include_directories(ConkerRecomp PRIVATE "${CONKER_IOS_DIR}/ios/app")
++    target_compile_definitions(ConkerRecomp PRIVATE CONKER_RIG)
++endif()
++if (CONKER_RIG_ASAN)
++    target_compile_options(RecompiledFuncs PRIVATE -fno-sanitize=address)
++endif()
++
+ if (CONKER_RT64)
+     set(RT64_STATIC ON CACHE BOOL "" FORCE)
+     # RT64 only needs zstd's library. Its programs also copy man pages with a shell
+diff --git a/host/src/fps_counter.cpp b/host/src/fps_counter.cpp
+index 05bdccf..53f0515 100644
+--- a/host/src/fps_counter.cpp
++++ b/host/src/fps_counter.cpp
+@@ -67,7 +67,7 @@ void conker::fps_counter::game_frame() {
+     game_frames.fetch_add(1, std::memory_order_relaxed);
+ }
+ 
+-#if defined(CONKER_IOS)
++#if defined(CONKER_IOS) || defined(CONKER_RIG)
+ // The game's own frames so far, for conker-ios's frame rate readout (its touch controls' tray).
+ uint64_t conker_ios_game_frames() {
+     return game_frames.load(std::memory_order_relaxed);
+diff --git a/host/src/frontend.cpp b/host/src/frontend.cpp
+index df5842d..481893b 100644
+--- a/host/src/frontend.cpp
++++ b/host/src/frontend.cpp
+@@ -32,7 +32,7 @@
+ #include "util/file.h"
+ 
+ #include "conker.hpp"
+-#if defined(CONKER_IOS)
++#if defined(CONKER_IOS) || defined(CONKER_RIG)
+ #include "conker_ios_game.h"
+ #endif
+ 
+@@ -649,7 +649,7 @@ namespace {
+             // Port 1 has the keyboard, and its controller once one has pressed a button.
+             read_port(port < count ? controllers[port] : nullptr, port == 0,
+                 port == 0 && conker::mouse_camera::stick_turns_camera(), conker::look_aim::swap_sticks_now(port), conker::look_aim::z_turns_aim(port), buttons, x, y);
+-#if defined(CONKER_IOS)
++#if defined(CONKER_IOS) || defined(CONKER_RIG)
+             // conker-ios's touch controls (and Start, pressed as the intro is skipped) for player 1.
+             uint16_t touch_buttons = 0;
+             float touch_x = 0.0f, touch_y = 0.0f;
+diff --git a/host/src/main.cpp b/host/src/main.cpp
+index ba8b9c4..ac97f12 100644
+--- a/host/src/main.cpp
++++ b/host/src/main.cpp
+@@ -36,6 +36,11 @@
+ #include "util/file.h"
+ #endif
+ 
++#if defined(CONKER_RIG)
++// The QA rig's input script (conker-ios ios/qa/rig/rig.cpp).
++bool conker_rig_get_input(int controller, uint16_t* buttons, float* x, float* y);
++#endif
++
+ // The game's RDRAM, for reporting fault addresses as N64 addresses.
+ static uint8_t* crash_rdram = nullptr;
+ 
+@@ -265,7 +270,14 @@ namespace {
+     bool headless = true;
+ 
+     void poll_input() {}
++#if defined(CONKER_RIG)
++    // The QA rig's input script, for player 1 (conker-ios ios/qa/rig).
++    bool get_input(int controller, uint16_t* buttons, float* x, float* y) {
++        return conker_rig_get_input(controller, buttons, x, y);
++    }
++#else
+     bool get_input(int, uint16_t*, float*, float*) { return false; }
++#endif
+     void set_rumble(int, bool) {}
+ 
+     ultramodern::renderer::WindowHandle create_window(void*) {
+@@ -477,6 +489,12 @@ int main(int argc, char** argv) {
+     recomp::register_game(game);
+ 
+     conker::register_overlays();
++#if defined(CONKER_RIG) && defined(CONKER_RT64)
++    // The rig's save states work headless too (the window build sets them up in frontend.cpp).
++    if (headless) {
++        conker::save_states::init();
++    }
++#endif
+     conker::register_mod_exports();
+ 
+     if (!select_rom(rom_path, start_directly)) {
+diff --git a/host/src/save_states.cpp b/host/src/save_states.cpp
+index e7ec257..949ee67 100644
+--- a/host/src/save_states.cpp
++++ b/host/src/save_states.cpp
+@@ -341,6 +341,19 @@ namespace {
+     }
+ }
+ 
++#if defined(CONKER_RIG)
++// The QA rig's script asks for a save or a load of a slot, as F5 or F7 would (conker-ios ios/qa/rig).
++void conker_rig_state_request(bool save, int slot) {
++    current_slot = slot;
++    if (save) {
++        ask_to_save();
++    }
++    else {
++        ask_to_load();
++    }
++}
++#endif
++
+ void conker::save_states::init() {
+     ultramodern::save_states::set_safe_point_callback(on_safe_point);
+     SDL_AddEventWatch(watch_keys, nullptr);
+diff --git a/host/src/widescreen.cpp b/host/src/widescreen.cpp
+index c11037f..c8ffc8b 100644
+--- a/host/src/widescreen.cpp
++++ b/host/src/widescreen.cpp
+@@ -219,6 +219,11 @@ namespace {
+ 
+ // func_1501878C, as it starts the frame's display list.
+ extern "C" void conker_frame_dl_begin(uint8_t* rdram, recomp_context* ctx) {
++#if defined(CONKER_RIG)
++    // The QA rig (conker-ios ios/qa/rig): its input script and memory log.
++    extern void conker_rig_frame(uint8_t*, recomp_context*);
++    conker_rig_frame(rdram, ctx);
++#endif
+     extended_enabled = false;
+     conker::cutscene_aspect::update(rdram);
+     conker::shadows::game_frame();

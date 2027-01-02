@@ -27,6 +27,7 @@
 #include <string>
 #include <vector>
 
+#include "conker_ios_game.h"
 #include "rom_import.h"
 #include "touch_controls.h"
 
@@ -86,6 +87,17 @@ namespace {
             case SDL_APP_DIDENTERFOREGROUND:
                 std::fprintf(stderr, "[ios] back in the foreground: GPU work resumed\n");
                 plume_metal_set_gpu_paused(false);
+                break;
+            // Nothing in the game can let go of memory on demand, but the log says how close iOS
+            // is to ending the app, so a later kill can be told from a crash.
+            case SDL_APP_LOWMEMORY: {
+                double footprint = 0.0, available = 0.0;
+                conker::ios::memory_use(&footprint, &available);
+                std::fprintf(stderr, "[ios] memory warning: %.0f MiB in use, %.0f MiB more allowed\n", footprint, available);
+                break;
+            }
+            case SDL_APP_TERMINATING:
+                std::fprintf(stderr, "[ios] iOS is ending the app\n");
                 break;
             default:
                 break;

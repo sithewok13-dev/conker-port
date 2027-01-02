@@ -1,0 +1,426 @@
+# Every Hungover and Windy scene, started as the Chapters menu starts one (see team/spooky-war's
+# scripts), from the bar each time: taps through its cutscenes (needs the tap step from
+# ios/qa/hungover-windy/rig-steps.patch, or team/rig's skip), a little walking. Headless.
+wait_room 0x1D 3000
+wait 150
+warp 0x1D
+wait_room 0x1D 900
+wait 90
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x00
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x00
+wait 240
+repeat 10
+  tap
+  wait 20
+end
+wait 90
+pos
+mark scene 0x00 settled
+stick 0 1 60
+pos
+warp 0x1D
+wait_room 0x1D 900
+wait 90
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x04
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x04
+wait 240
+repeat 10
+  tap
+  wait 20
+end
+wait 90
+pos
+mark scene 0x04 settled
+stick 0 1 60
+pos
+warp 0x1D
+wait_room 0x1D 900
+wait 90
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x05
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x05
+wait 240
+repeat 10
+  tap
+  wait 20
+end
+wait 90
+pos
+mark scene 0x05 settled
+stick 0 1 60
+pos
+warp 0x1D
+wait_room 0x1D 900
+wait 90
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x06
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x06
+wait 240
+repeat 10
+  tap
+  wait 20
+end
+wait 90
+pos
+mark scene 0x06 settled
+stick 0 1 60
+pos
+warp 0x1D
+wait_room 0x1D 900
+wait 90
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x09
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x09
+wait 240
+repeat 10
+  tap
+  wait 20
+end
+wait 90
+pos
+mark scene 0x09 settled
+stick 0 1 60
+pos
+warp 0x1D
+wait_room 0x1D 900
+wait 90
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x0A
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x0A
+wait 240
+repeat 10
+  tap
+  wait 20
+end
+wait 90
+pos
+mark scene 0x0A settled
+stick 0 1 60
+pos
+warp 0x1D
+wait_room 0x1D 900
+wait 90
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x0B
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x0B
+wait 240
+repeat 10
+  tap
+  wait 20
+end
+wait 90
+pos
+mark scene 0x0B settled
+stick 0 1 60
+pos
+warp 0x1D
+wait_room 0x1D 900
+wait 90
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x14
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x14
+wait 240
+repeat 10
+  tap
+  wait 20
+end
+wait 90
+pos
+mark scene 0x14 settled
+stick 0 1 60
+pos
+warp 0x1D
+wait_room 0x1D 900
+wait 90
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x19
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x19
+wait 240
+repeat 10
+  tap
+  wait 20
+end
+wait 90
+pos
+mark scene 0x19 settled
+stick 0 1 60
+pos
+warp 0x1D
+wait_room 0x1D 900
+wait 90
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x1C
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x1C
+wait 240
+repeat 10
+  tap
+  wait 20
+end
+wait 90
+pos
+mark scene 0x1C settled
+stick 0 1 60
+pos
+warp 0x1D
+wait_room 0x1D 900
+wait 90
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x22
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x22
+wait 240
+repeat 10
+  tap
+  wait 20
+end
+wait 90
+pos
+mark scene 0x22 settled
+stick 0 1 60
+pos
+warp 0x1D
+wait_room 0x1D 900
+wait 90
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x23
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x23
+wait 240
+repeat 10
+  tap
+  wait 20
+end
+wait 90
+pos
+mark scene 0x23 settled
+stick 0 1 60
+pos
+warp 0x1D
+wait_room 0x1D 900
+wait 90
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x27
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x27
+wait 240
+repeat 10
+  tap
+  wait 20
+end
+wait 90
+pos
+mark scene 0x27 settled
+stick 0 1 60
+pos
+warp 0x1D
+wait_room 0x1D 900
+wait 90
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x2A
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x2A
+wait 240
+repeat 10
+  tap
+  wait 20
+end
+wait 90
+pos
+mark scene 0x2A settled
+stick 0 1 60
+pos
+warp 0x1D
+wait_room 0x1D 900
+wait 90
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x2B
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x2B
+wait 240
+repeat 10
+  tap
+  wait 20
+end
+wait 90
+pos
+mark scene 0x2B settled
+stick 0 1 60
+pos
+warp 0x1D
+wait_room 0x1D 900
+wait 90
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x2C
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x2C
+wait 240
+repeat 10
+  tap
+  wait 20
+end
+wait 90
+pos
+mark scene 0x2C settled
+stick 0 1 60
+pos
+warp 0x1D
+wait_room 0x1D 900
+wait 90
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x2D
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x2D
+wait 240
+repeat 10
+  tap
+  wait 20
+end
+wait 90
+pos
+mark scene 0x2D settled
+stick 0 1 60
+pos
+warp 0x1D
+wait_room 0x1D 900
+wait 90
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x36
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x36
+wait 240
+repeat 10
+  tap
+  wait 20
+end
+wait 90
+pos
+mark scene 0x36 settled
+stick 0 1 60
+pos
+warp 0x1D
+wait_room 0x1D 900
+wait 90
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x37
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x37
+wait 240
+repeat 10
+  tap
+  wait 20
+end
+wait 90
+pos
+mark scene 0x37 settled
+stick 0 1 60
+pos
+warp 0x1D
+wait_room 0x1D 900
+wait 90
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x38
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x38
+wait 240
+repeat 10
+  tap
+  wait 20
+end
+wait 90
+pos
+mark scene 0x38 settled
+stick 0 1 60
+pos
+warp 0x1D
+wait_room 0x1D 900
+wait 90
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x3B
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x3B
+wait 240
+repeat 10
+  tap
+  wait 20
+end
+wait 90
+pos
+mark scene 0x3B settled
+stick 0 1 60
+pos
+quit

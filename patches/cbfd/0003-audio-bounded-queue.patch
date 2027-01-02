@@ -1,0 +1,44 @@
+diff --git a/host/src/audio_output.cpp b/host/src/audio_output.cpp
+index 7725c40..0da3820 100644
+--- a/host/src/audio_output.cpp
++++ b/host/src/audio_output.cpp
+@@ -5,6 +5,7 @@
+ // (osAiGetLength), so the SDL device is used in queue mode: the reported
+ // remaining frames are what SDL hasn't played yet.
+ 
++#include <algorithm>
+ #include <cstdio>
+ #include <mutex>
+ #include <vector>
+@@ -21,6 +22,7 @@ namespace {
+     std::mutex audio_mutex;
+     SDL_AudioDeviceID device = 0;
+     std::vector<float> convert_buffer;
++    uint32_t device_frequency = 0;
+ 
+     void open_device(uint32_t frequency) {
+         if (!SDL_WasInit(SDL_INIT_AUDIO) && SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) {
+@@ -43,6 +45,7 @@ namespace {
+             std::fprintf(stderr, "[audio] SDL_OpenAudioDevice failed: %s\n", SDL_GetError());
+             return;
+         }
++        device_frequency = frequency;
+         SDL_PauseAudioDevice(device, 0);
+     }
+ }
+@@ -61,6 +64,15 @@ void conker::audio::queue_samples(int16_t* samples, size_t sample_count) {
+     // samples read back swapped: [i + 1] is the left channel and [i] the right.
+     // Scaled by the main volume from the Sound settings (0-100).
+     const float scale = static_cast<float>(recompui::config::sound::get_main_volume()) / (100.0f * 32768.0f);
++    // The queue only grows while the device stops taking from it, as on iOS while an
++    // interruption (a call, Siri, an alarm) has paused its audio queue: the game keeps
++    // mixing all the while, so after a minute's call every sound played a minute behind
++    // the picture, to the end of the session. Past a quarter of a second queued (the game
++    // keeps about a buffer and a half), what's there is dropped first.
++    const uint32_t queued = SDL_GetQueuedAudioSize(device) / (channels * sizeof(float));
++    if (queued > std::max<uint32_t>(device_frequency / 4, 4 * 736)) {
++        SDL_ClearQueuedAudio(device);
++    }
+     convert_buffer.resize(sample_count);
+     for (size_t i = 0; i + 1 < sample_count; i += channels) {
+         convert_buffer[i + 0] = samples[i + 1] * scale;

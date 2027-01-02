@@ -1,0 +1,14 @@
+diff --git a/host/src/save_states.cpp b/host/src/save_states.cpp
+index e7ec257..f39460f 100644
+--- a/host/src/save_states.cpp
++++ b/host/src/save_states.cpp
+@@ -191,6 +191,9 @@ namespace {
+         load_state.clear();
+         load_state.shrink_to_fit();
+         load_progress.clear();
++        // The copy of the ROM's code the save or load read (the whole ROM, 64 MB), kept while it was
++        // tried again, goes now (conker-ios).
++        recomp::save_states::release_code_copy();
+         request = Request::None;
+         ultramodern::save_states::set_safe_points_wanted(false);
+     }

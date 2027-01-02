@@ -1,0 +1,399 @@
+# Memory over level changes: every Spooky and It's War scene in turn, started as the Chapters menu
+# starts one (see zombies_long.txt), from the bar (warp 0x1D), its cutscenes skipped, then a little
+# walking; the whole list over and over. With --seconds 3600 and the memory log: compare the
+# resident set at each visit to the same room.
+wait_room 0x1D 3000
+wait 150
+repeat 1000
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0x8A
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0x8A
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0x8D
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0x8D
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0x8E
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0x8E
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0x90
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0x90
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0x91
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0x91
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0x92
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0x92
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0x93
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0x93
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0x94
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0x94
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0x96
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0x96
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0x9A
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0x9A
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0x9B
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0x9B
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0x9C
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0x9C
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0x9E
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0x9E
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0x9F
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0x9F
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0xA1
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0xA1
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0xA2
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0xA2
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0xA3
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0xA3
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0xA4
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0xA4
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0xA6
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0xA6
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0xA7
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0xA7
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0xA9
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0xA9
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0xAB
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0xAB
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+  warp 0x1D
+  wait_room 0x1D 900
+  wait 90
+  poke8 0x8008FDB4 1
+  poke8 0x8008FDAC 0x00
+  poke8 0x8008FDAD 0xAD
+  poke8 0x800E0B94 7
+  poke8 0x8008FD74 3
+  poke32 0x800E0A88 0x151E30C4
+  mark scene 0xAD
+  wait 200
+  repeat 6
+    skip
+    wait 20
+  end
+  stick 0 1 60
+  press B 4
+end

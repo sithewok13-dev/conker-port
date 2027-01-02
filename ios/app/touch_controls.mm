@@ -127,6 +127,7 @@ namespace {
     CADisplayLink *_displayLink;
     CMMotionManager *_motion;
     NSOperationQueue *_motionQueue;
+    CMDeviceMotionHandler _motionHandler;
 
     // Stick.
     UITouch *_stickTouch;
@@ -317,6 +318,7 @@ static NSString *appVersionText(void) {
         _displayLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick:)];
         [_displayLink addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
         [self applyScreenRate];
+        [self updateLandscapeSign];
     }
 }
 
@@ -753,9 +755,9 @@ static NSString *appVersionText(void) {
             [self tapControl:state.control];
         }
         else if (tap && ((state.role == Role::Look) || (state.role == Role::Stick) || (state.role == Role::RightStick))) {
-            // A tap on the open screen skips the playing cutscene.
-            conker::ios::request_skip();
+            // A tap on the open screen skips the playing cutscene (and does nothing during play).
             if (conker::ios::cutscene_playing()) {
+                conker::ios::request_skip();
                 [self showToast:@"Skipping"];
             }
         }
@@ -841,6 +843,7 @@ static NSString *appVersionText(void) {
         case TrayItem::Gyro:
             if (_motion.deviceMotionAvailable) {
                 gyroMode.store((gyroMode.load() + 1) % 3);
+                [self updateGyroRunning];
             }
             break;
         case TrayItem::Sens:
@@ -921,6 +924,7 @@ static NSString *appVersionText(void) {
             _rightTouch = nil;
             [self closeTray];
         }
+        [self updateGyroRunning];
         [self refresh];
     }
 
@@ -1024,7 +1028,7 @@ static NSString *appVersionText(void) {
     _fpsGame = game;
 }
 
-// The log: frames presented and the game's own, every 5 seconds of play.
+// The log: frames presented and the game's own, and the memory used, every 5 seconds of play.
 - (void)logFrameTime:(CFTimeInterval)now {
     uint64_t presented = 0;
     uint64_t game = 0;
@@ -1040,8 +1044,10 @@ static NSString *appVersionText(void) {
         return;
     }
     const double fps = double(presented - _logPresented) / seconds;
-    std::fprintf(stderr, "[ios] frames: %.1f FPS (%.1f ms a frame), game %.1f FPS, asked %d\n",
-        fps, fps > 0 ? 1000.0 / fps : 0.0, double(game - _logGame) / seconds, _maxFps);
+    double footprint = 0.0, available = 0.0;
+    conker::ios::memory_use(&footprint, &available);
+    std::fprintf(stderr, "[ios] frames: %.1f FPS (%.1f ms a frame), game %.1f FPS, asked %d; memory %.0f MiB, %.0f more allowed\n",
+        fps, fps > 0 ? 1000.0 / fps : 0.0, double(game - _logGame) / seconds, _maxFps, footprint, available);
     _logTime = now;
     _logPresented = presented;
     _logGame = game;
@@ -1153,8 +1159,7 @@ static NSString *appVersionText(void) {
     __block CFTimeInterval lastTime = 0;
     __block CFTimeInterval quietUntil = 0;
     __block int lastSign = gyroLandscapeSign.load();
-    [_motion startDeviceMotionUpdatesUsingReferenceFrame:CMAttitudeReferenceFrameXArbitraryZVertical
-        toQueue:_motionQueue withHandler:^(CMDeviceMotion *motion, NSError *error) {
+    _motionHandler = ^(CMDeviceMotion *motion, NSError *error) {
         if (motion == nil) {
             return;
         }
@@ -1200,7 +1205,25 @@ static NSString *appVersionText(void) {
         pitch = deadZone(pitch);
         const double scale = GyroPixelsPerDegree * LookSens[gyroSensIndex.load()] * dt;
         addLook(yaw * scale, pitch * scale);
-    }];
+    };
+    [self updateGyroRunning];
+}
+
+// The motion sensors run only while the gyro is on and the controls show: at 100 updates a
+// second they cost battery even when every update is dropped. The first update after a restart
+// is dropped too (its time step is too long).
+- (void)updateGyroRunning {
+    if (_motionHandler == nil) {
+        return;
+    }
+    const bool wanted = (gyroMode.load() != int(GyroMode::Off)) && _showing;
+    if (wanted && !_motion.deviceMotionActive) {
+        [_motion startDeviceMotionUpdatesUsingReferenceFrame:CMAttitudeReferenceFrameXArbitraryZVertical
+            toQueue:_motionQueue withHandler:_motionHandler];
+    }
+    else if (!wanted && _motion.deviceMotionActive) {
+        [_motion stopDeviceMotionUpdates];
+    }
 }
 
 - (void)updateLandscapeSign {
@@ -1210,6 +1233,17 @@ static NSString *appVersionText(void) {
     }
     else if (orientation == UIDeviceOrientationLandscapeRight) {
         gyroLandscapeSign.store(-1);
+    }
+    else {
+        // Lying flat, or not known yet (just after launch): the screen's side, as it's shown. The
+        // interface's landscape right is the device's landscape left.
+        const UIInterfaceOrientation shown = self.window.windowScene.interfaceOrientation;
+        if (shown == UIInterfaceOrientationLandscapeRight) {
+            gyroLandscapeSign.store(1);
+        }
+        else if (shown == UIInterfaceOrientationLandscapeLeft) {
+            gyroLandscapeSign.store(-1);
+        }
     }
 }
 
@@ -1234,9 +1268,12 @@ void conker_touch_controls_install(void) {
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
     [windows addObjectsFromArray:UIApplication.sharedApplication.windows];
 #pragma clang diagnostic pop
+    // SDL's own window, not its launch screen (a window of its own, shown until the first frames
+    // and then hidden) or a message box's: controls added to those would never show.
+    Class sdlController = NSClassFromString(@"SDL_uikitviewcontroller");
     for (UIWindow *window in windows) {
         UIView *root = window.rootViewController.view;
-        if (root != nil) {
+        if (root != nil && (sdlController == nil || [window.rootViewController isKindOfClass:sdlController])) {
             ConkerTouchControlsView *controls = [[ConkerTouchControlsView alloc] initWithFrame:root.bounds];
             [root addSubview:controls];
             return;

@@ -1,0 +1,246 @@
+# Every room the Chapters menu loads, in the menu's order (the scene table D_80087430's second
+# word, bits 16 to 23), warped to from the bar one after another, cutscenes skipped with taps:
+# memory per room across the whole game, the chapters' starts among them. 450 game frames each.
+# Not 0x36: the warp to it (with entry 0) crashes the game code, as some scene numbers do. A chain
+# of 25 to 40 warps can also wear the game's heap down until its allocator crashes: rooms_laps.txt
+# starts each lap from a save state instead.
+wait_room 0x1D 3000
+wait 350
+repeat 1000
+  warp 0x18
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x29
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x06
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x2C
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x00
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x35
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x37
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x0C
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x01
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x10
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x07
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x0B
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x12
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x17
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x0A
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x19
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x02
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x43
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x31
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x38
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x32
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x14
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x27
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x41
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x3C
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x13
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x04
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x1B
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x1E
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x2F
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x26
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x1C
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x0E
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x28
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x23
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x3B
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x39
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x3A
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x40
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x1A
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x24
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x2B
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x2D
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x30
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x33
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x34
+  repeat 15
+    wait 30
+    skip
+  end
+  warp 0x3F
+  repeat 15
+    wait 30
+    skip
+  end
+  mark tour done
+end

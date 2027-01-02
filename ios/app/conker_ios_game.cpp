@@ -1,5 +1,5 @@
 // The game side of the iOS app: the touch controls' input, and skipping the intro and
-// cutscenes (the hooks patches/cbfd/0002 adds to CBFD-Recompiled's conker.toml).
+// cutscenes (the hooks patches/cbfd-recomp/0001 adds to CBFD-Recompiled's conker.toml).
 //
 // CBFD-Recompiled ships both skips as mods (Skip Intro, Skip Any Cutscene), but mods can't
 // run on iOS, so they're built in here instead, as ConkerBFDReloaded does (MIT; its
@@ -12,6 +12,11 @@
 #include <chrono>
 #include <cstdio>
 #include <exception>
+
+#if defined(__APPLE__)
+#include <mach/mach.h>
+#include <os/proc.h>
+#endif
 
 #include "recomp.h"
 #include "librecomp/config.hpp"
@@ -91,6 +96,12 @@ void conker::ios::set_touch_input(uint16_t buttons, float x, float y) {
 }
 
 void conker::ios::request_skip() {
+    // Only while a cutscene plays. A tap in play, or the second tap of a double tap (after its
+    // cutscene was skipped, before the next one begins), would otherwise skip the next cutscene
+    // before it was seen, such as the hangover scene right after the throne room's.
+    if (!cutscene_playing()) {
+        return;
+    }
     skip_requested_until = now_ms() + skip_request_ms;
 }
 
@@ -102,6 +113,21 @@ bool conker::ios::controls_wanted() {
     // RecompFrontend's menus capture the mouse; the game's overlays (the aiming reticle,
     // notices) are contexts too, but don't.
     return ultramodern::is_game_started() && !recompui::is_context_capturing_mouse();
+}
+
+void conker::ios::memory_use(double* footprint_mb, double* available_mb) {
+    // The footprint is what iOS counts against the app's limit; available is how far it is from it.
+    // The Linux QA rig builds this file too (ios/qa/rig), where there's neither.
+#if defined(__APPLE__)
+    task_vm_info_data_t info{};
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    const bool ok = task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&info, &count) == KERN_SUCCESS;
+    *footprint_mb = ok ? double(info.phys_footprint) / (1024.0 * 1024.0) : 0.0;
+    *available_mb = double(os_proc_available_memory()) / (1024.0 * 1024.0);
+#else
+    *footprint_mb = 0.0;
+    *available_mb = 0.0;
+#endif
 }
 
 void conker::ios::frame_counts(uint64_t* presented, uint64_t* game) {
@@ -194,15 +220,26 @@ extern "C" void conker_skip_intro_room_loaded(uint8_t* rdram, recomp_context* ct
 // returning ($v0 the answer): a tap says yes, for any cutscene, even unwatched or ones the game
 // never lets you skip (as CBFD-Recompiled's Skip Any Cutscene mod allows). Not the game over (the
 // throne room, 0x18, its cutscene 0x0F): forced to end, it ends in the throne room as if it were a
-// level; the game skips it itself, to the menu, on a press.
+// level; the game skips it itself, to the menu, on a press. Nor the ending's cutscenes in the throne
+// room (0x10 to 0x13, after the vault's): skipping 0x11 left Conker free in the vault's room (0x40),
+// with no credits and no way back to the menu but Quit, where the game plays on into the credits
+// and the menu. The throne room's other cutscenes (the story's first, 0x01) still skip.
 extern "C" void conker_skip_cutscene_result(uint8_t* rdram, recomp_context* ctx) {
     cutscene_seen = now_ms();
-    const bool game_over = (uint32_t)MEM_W(0, current_room) == 0x18 &&
-        (uint8_t)MEM_BU(0, (int32_t)0x800C35E8) == 0x0F;
-    if (game_over || now_ms() > skip_requested_until.load()) {
+    const uint8_t cutscene = (uint8_t)MEM_BU(0, (int32_t)0x800C35E8);
+    const bool game_over_or_ending = (uint32_t)MEM_W(0, current_room) == 0x18 &&
+        cutscene >= 0x0F && cutscene <= 0x13;
+    if (game_over_or_ending) {
+        // A tap here is dropped, not kept for whatever follows (the credits, the menu).
+        skip_requested_until = 0;
+        return;
+    }
+    if (now_ms() > skip_requested_until.load()) {
         return;
     }
     skip_requested_until = 0;
+    // Skipped: no cutscene plays until the game asks again, for the next one.
+    cutscene_seen = 0;
     ctx->r2 = 1;
     std::fprintf(stderr, "[ios] cutscene skipped (room %02X)\n", (uint32_t)MEM_W(0, current_room));
 }

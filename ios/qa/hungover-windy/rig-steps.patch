@@ -1,0 +1,135 @@
+--- a/ios/qa/rig/rig.cpp
++++ b/ios/qa/rig/rig.cpp
+@@ -5,11 +5,13 @@
+ #include <atomic>
+ #include <chrono>
+ #include <cstdint>
++#include <cmath>
+ #include <cstdio>
+ #include <cstdlib>
+ #include <cstring>
+ #include <dirent.h>
+ #include <fstream>
++#include <map>
+ #include <malloc.h>
+ #include <mutex>
+ #include <sstream>
+@@ -119,6 +121,13 @@
+         return i < step.args.size() ? std::strtol(step.args[i].c_str(), nullptr, 0) : fallback;
+     }
+ 
++    float rig_rdf(uint8_t* rdram, uint32_t address) {
++        const int32_t word = MEM_W(0, (int32_t)address);
++        float value;
++        std::memcpy(&value, &word, 4);
++        return value;
++    }
++
+     void mark(const std::string& text) {
+         std::fprintf(stderr, "[rig] %.1fs frame %llu room %02X: %s\n", elapsed(), (unsigned long long)frames.load(),
+             room.load(), text.c_str());
+@@ -247,6 +256,104 @@
+                         (uint32_t)MEM_W(4, entry) & 0xFFFF, (uint32_t)MEM_W(8, entry) >> 24, text.c_str());
+                 }
+             }
++            else if (op == "tap") {
++                // What a tap on the open screen calls in the app.
++                const bool playing = conker::ios::cutscene_playing();
++                conker::ios::request_skip();
++                mark(std::string("tap (cutscene playing: ") + (playing ? "yes" : "no") + ")");
++            }
++            else if (op == "pos") {
++                char text[96];
++                std::snprintf(text, sizeof(text), "pos %.0f %.0f %.0f", rig_rdf(rdram, 0x800CC2E4), rig_rdf(rdram, 0x800CC2E8), rig_rdf(rdram, 0x800CC2EC));
++                mark(text);
++            }
++            else if (op == "goto") {
++                // goto X Z [TOL] [FRAMES]: steers Conker there, learning how the stick maps to the world
++                // (mirrored, and turned with the camera) from how he moves.
++                static float offset = 0, last_x = 0, last_z = 0, last_angle = 0; static bool known = false, moving = false;
++                if (frames_left < 0) frames_left = arg_int(step, 3, 300);
++                const float tx = std::strtof(step.args[0].c_str(), nullptr), tz = std::strtof(step.args[1].c_str(), nullptr);
++                const float tol = step.args.size() > 2 ? std::strtof(step.args[2].c_str(), nullptr) : 40.0f;
++                const float x = rig_rdf(rdram, 0x800CC2E4), z = rig_rdf(rdram, 0x800CC2EC);
++                const float dx = tx - x, dz = tz - z, dist = std::sqrt(dx * dx + dz * dz);
++                if (moving) {
++                    const float mx = x - last_x, mz = z - last_z;
++                    if (mx * mx + mz * mz > 4) {
++                        const float off = std::atan2(mz, mx) + last_angle;
++                        if (!known) { offset = off; known = true; }
++                        else { offset += 0.3f * std::remainder(off - offset, 6.2831853f); }
++                    }
++                }
++                if (dist >= tol && frames_left-- > 0) {
++                    const float angle = known ? offset - std::atan2(dz, dx) : 1.5707963f;
++                    const float mag = dist < 150 ? 0.5f : 1.0f;
++                    conker::ios::set_touch_input(0, mag * std::cos(angle), mag * std::sin(angle));
++                    last_x = x; last_z = z; last_angle = angle; moving = true;
++                    return;
++                }
++                moving = false; frames_left = -1;
++                conker::ios::set_touch_input(0, 0.0f, 0.0f);
++                char text[128];
++                std::snprintf(text, sizeof(text), "goto %s %.0f %.0f, at %.0f %.0f", dist < tol ? "reached" : "TIMED OUT", tx, tz, x, z);
++                mark(text);
++            }
++            else if (op == "shot") {
++                // shot NAME: the X display's screen to $CONKER_RIG_SHOTS/NAME.png (ImageMagick), in the background.
++                const char* dir = std::getenv("CONKER_RIG_SHOTS");
++                if (dir != nullptr) {
++                    std::string cmd = std::string("import -window root '") + dir + "/" + step.args.at(0) + ".png' >/dev/null 2>&1 &";
++                    (void)std::system(cmd.c_str());
++                }
++                mark("shot " + step.args.at(0));
++            }
++            else if (op == "explore") {
++                // explore STEPS [SEED]: walks toward the least visited of 8 directions, 600 units out, a leg at
++                // most 120 frames, STEPS legs; logs each leg's end, and taps through any cutscene (logging where).
++                static int legs = 0, leg_frames = 0; static float tx = 0, tz = 0, offset = 0, lx = 0, lz = 0, la = 0;
++                static bool known = false, moving = false; static std::map<std::pair<int,int>, int> visited; static uint32_t rng = 1;
++                const float x = rig_rdf(rdram, 0x800CC2E4), z = rig_rdf(rdram, 0x800CC2EC);
++                if (frames_left < 0) { frames_left = 0; legs = arg_int(step, 0, 50); leg_frames = 0; rng = (uint32_t)arg_int(step, 1, 1); }
++                if (conker::ios::cutscene_playing()) {
++                    conker::ios::set_touch_input(0, 0.0f, 0.0f); moving = false;
++                    static int tap_wait = 0;
++                    if (++tap_wait % 45 == 1) {
++                        char text[96]; std::snprintf(text, sizeof(text), "explore: cutscene at %.0f %.0f, tapping", x, z); mark(text);
++                        conker::ios::request_skip();
++                    }
++                    return;
++                }
++                if (leg_frames <= 0) {
++                    if (legs-- <= 0) { frames_left = -1; conker::ios::set_touch_input(0, 0.0f, 0.0f); mark("explore done"); pc++; return; }
++                    visited[{ (int)std::floor(x / 250), (int)std::floor(z / 250) }]++;
++                    int best = 0, best_score = 1 << 30;
++                    for (int d = 0; d < 8; d++) {
++                        rng = rng * 1103515245u + 12345u;
++                        const float a = d * 0.785398f;
++                        int score = 0;
++                        for (int k = 1; k <= 3; k++) {
++                            auto it = visited.find({ (int)std::floor((x + k * 200 * std::cos(a)) / 250), (int)std::floor((z + k * 200 * std::sin(a)) / 250) });
++                            score += it == visited.end() ? 0 : it->second * (4 - k);
++                        }
++                        score = score * 8 + (int)((rng >> 16) % 8);
++                        if (score < best_score) { best_score = score; best = d; }
++                    }
++                    tx = x + 600 * std::cos(best * 0.785398f); tz = z + 600 * std::sin(best * 0.785398f); leg_frames = 120;
++                    char text[96]; std::snprintf(text, sizeof(text), "explore: at %.0f %.0f %.0f, heading %d", x, rig_rdf(rdram, 0x800CC2E8), z, best * 45); mark(text);
++                }
++                if (moving) {
++                    const float mx = x - lx, mz = z - lz;
++                    if (mx * mx + mz * mz > 4) {
++                        const float off = std::atan2(mz, mx) + la;
++                        if (!known) { offset = off; known = true; } else { offset += 0.3f * std::remainder(off - offset, 6.2831853f); }
++                    }
++                }
++                const float dx = tx - x, dz = tz - z;
++                if (dx * dx + dz * dz < 60 * 60) { leg_frames = 0; return; }
++                const float angle = known ? offset - std::atan2(dz, dx) : 1.5707963f;
++                conker::ios::set_touch_input((leg_frames % 40 == 20) ? 0x8000 : 0, std::cos(angle), std::sin(angle)); // A now and then: jumps
++                lx = x; lz = z; la = angle; moving = true; leg_frames--;
++                return;
++            }
+             else if (op == "mark") {
+                 std::string text;
+                 for (const std::string& word : step.args) {

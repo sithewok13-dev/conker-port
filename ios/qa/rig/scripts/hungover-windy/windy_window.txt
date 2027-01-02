@@ -1,0 +1,132 @@
+# Windy's start (0x0A), Marvin (0x2D), the bees (0x36), the sunflower (0x37), the bee cavern (0x2B)
+# and the windmill (0x2A), in a window (--window): a screenshot before, after the taps and walking
+# (the shot step, ios/qa/hungover-windy/rig-steps.patch; CONKER_RIG_SHOTS names the folder).
+wait_room 0x1D 3000
+wait 150
+warp 0x1D
+wait_room 0x1D 900
+wait 60
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x0A
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x0A
+wait 120
+shot v_0A_a
+repeat 8
+  tap
+  wait 20
+end
+wait 60
+shot v_0A_b
+stick 0 1 45
+wait 10
+shot v_0A_c
+warp 0x1D
+wait_room 0x1D 900
+wait 60
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x2D
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x2D
+wait 120
+shot v_2D_a
+repeat 8
+  tap
+  wait 20
+end
+wait 60
+shot v_2D_b
+stick 0 1 45
+wait 10
+shot v_2D_c
+warp 0x1D
+wait_room 0x1D 900
+wait 60
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x36
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x36
+wait 120
+shot v_36_a
+repeat 8
+  tap
+  wait 20
+end
+wait 60
+shot v_36_b
+stick 0 1 45
+wait 10
+shot v_36_c
+warp 0x1D
+wait_room 0x1D 900
+wait 60
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x37
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x37
+wait 120
+shot v_37_a
+repeat 8
+  tap
+  wait 20
+end
+wait 60
+shot v_37_b
+stick 0 1 45
+wait 10
+shot v_37_c
+warp 0x1D
+wait_room 0x1D 900
+wait 60
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x2B
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x2B
+wait 120
+shot v_2B_a
+repeat 8
+  tap
+  wait 20
+end
+wait 60
+shot v_2B_b
+stick 0 1 45
+wait 10
+shot v_2B_c
+warp 0x1D
+wait_room 0x1D 900
+wait 60
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0x2A
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark scene 0x2A
+wait 120
+shot v_2A_a
+repeat 8
+  tap
+  wait 20
+end
+wait 60
+shot v_2A_b
+stick 0 1 45
+wait 10
+shot v_2A_c
+quit

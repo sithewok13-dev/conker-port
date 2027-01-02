@@ -1,0 +1,73 @@
+# The first 12 rooms of rooms_tour.txt, over and over: whether RT64's memory levels off once
+# it has seen a room (the window build). Each lap starts from a save state of the bar, so the game's
+# own memory starts afresh (a long chain of warps wears the game's heap down until its allocator
+# crashes); RT64's caches are the host's and stay.
+wait_room 0x1D 3000
+wait 350
+save_state 3
+wait 60
+repeat 1000
+  load_state 3
+  wait 90
+  warp 0x29
+  repeat 10
+    wait 30
+    skip
+  end
+  warp 0x06
+  repeat 10
+    wait 30
+    skip
+  end
+  warp 0x2C
+  repeat 10
+    wait 30
+    skip
+  end
+  warp 0x00
+  repeat 10
+    wait 30
+    skip
+  end
+  warp 0x35
+  repeat 10
+    wait 30
+    skip
+  end
+  warp 0x37
+  repeat 10
+    wait 30
+    skip
+  end
+  warp 0x0C
+  repeat 10
+    wait 30
+    skip
+  end
+  warp 0x01
+  repeat 10
+    wait 30
+    skip
+  end
+  warp 0x10
+  repeat 10
+    wait 30
+    skip
+  end
+  warp 0x07
+  repeat 10
+    wait 30
+    skip
+  end
+  warp 0x0B
+  repeat 10
+    wait 30
+    skip
+  end
+  warp 0x12
+  repeat 10
+    wait 30
+    skip
+  end
+  mark lap done
+end

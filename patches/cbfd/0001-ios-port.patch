@@ -17,7 +17,7 @@ index 151b5f8..05bdccf 100644
      ui_ready = true;
  }
 diff --git a/host/src/frontend.cpp b/host/src/frontend.cpp
-index 58a7262..df5842d 100644
+index 58a7262..6166737 100644
 --- a/host/src/frontend.cpp
 +++ b/host/src/frontend.cpp
 @@ -32,6 +32,9 @@
@@ -54,7 +54,7 @@ index 58a7262..df5842d 100644
  #elif defined(__APPLE__)
          // RT64 renders with Metal into the CAMetalLayer of a view added to the window.
          SDL_SysWMinfo info;
-@@ -638,6 +649,18 @@ namespace {
+@@ -638,6 +649,34 @@ namespace {
              // Port 1 has the keyboard, and its controller once one has pressed a button.
              read_port(port < count ? controllers[port] : nullptr, port == 0,
                  port == 0 && conker::mouse_camera::stick_turns_camera(), conker::look_aim::swap_sticks_now(port), conker::look_aim::z_turns_aim(port), buttons, x, y);
@@ -64,7 +64,23 @@ index 58a7262..df5842d 100644
 +            float touch_x = 0.0f, touch_y = 0.0f;
 +            if (port == 0 && conker::ios::touch_input(&touch_buttons, &touch_x, &touch_y)) {
 +                *buttons |= touch_buttons;
-+                if (touch_x != 0.0f || touch_y != 0.0f) {
++                if (conker::look_aim::swap_sticks_now(port)) {
++                    // Aiming: Swap Sticks: the touch right stick and drags aim (as the mouse), so the
++                    // touch stick presses the C-buttons and moves Conker, as the keyboard's keys do
++                    // (read_port), not C-Left or C-Right while Z turns the shotgun's aim. Written into
++                    // the N64 stick, it aimed too, and nothing moved him.
++                    constexpr uint16_t z_button = 0x2000, c_up = 0x0008, c_down = 0x0004, c_left = 0x0002, c_right = 0x0001;
++                    uint16_t keys = 0;
++                    if (touch_x <= -recompinput::axis_digital_threshold) keys |= c_left;
++                    if (touch_x >= recompinput::axis_digital_threshold) keys |= c_right;
++                    if (touch_y >= recompinput::axis_digital_threshold) keys |= c_up;
++                    if (touch_y <= -recompinput::axis_digital_threshold) keys |= c_down;
++                    if ((*buttons & z_button) && conker::look_aim::z_turns_aim(port)) {
++                        keys &= (uint16_t)~(c_left | c_right);
++                    }
++                    *buttons |= keys;
++                }
++                else if (touch_x != 0.0f || touch_y != 0.0f) {
 +                    *x = touch_x;
 +                    *y = touch_y;
 +                }

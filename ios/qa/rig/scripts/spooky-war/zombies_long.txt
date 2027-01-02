@@ -1,0 +1,34 @@
+# Spooky's zombies (scene 0xAB) for a long run: walking, aiming (R), firing (B, Z), turning the
+# camera, with a tap every few seconds. With --seconds 1800 and the memory log.
+# Start scene 0xAB the way the Chapters menu does (func_151E30C4's chapter path): D_8008FDB4 set,
+# the scene in the halfword D_8008FDAC, then the deferred call D_800E0A88 with the state it needs.
+wait_room 0x1D 3000
+wait 150
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0xAB
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark chapter 0xAB requested
+wait 300
+repeat 12
+  skip
+  wait 30
+end
+mark playing
+repeat 100000
+  stick 0 1 60
+  hold R 30 0 0
+  hold R+B 10 0.3 0
+  hold R+Z 20 -0.4 0
+  press B 4
+  stick 1 0 40
+  press CL 10
+  stick 0 -1 60
+  press A 4
+  stick -0.6 0.6 40
+  press CR 10
+  skip
+  wait 20
+end

@@ -1,0 +1,103 @@
+diff --git a/host/CMakeLists.txt b/host/CMakeLists.txt
+index abfe53e..d14a435 100644
+--- a/host/CMakeLists.txt
++++ b/host/CMakeLists.txt
+@@ -223,3 +223,10 @@ if (APPLE)
+     # (host/macos/ld64; without it macOS killed the game as soon as a mod was enabled, issue #81).
+     target_link_options(ConkerRecomp PRIVATE "-fuse-ld=${CMAKE_CURRENT_SOURCE_DIR}/macos/ld64")
+ endif()
++
++# conker-ios QA rig (not part of CBFD-Recompiled).
++if (CONKER_RIG_DIR)
++    target_sources(ConkerRecomp PRIVATE "${CONKER_RIG_DIR}/conker_rig.cpp")
++    target_include_directories(ConkerRecomp PRIVATE "${CONKER_IOS_APP_DIR}")
++    target_compile_definitions(ConkerRecomp PRIVATE CONKER_RIG)
++endif()
+diff --git a/host/src/audio_output.cpp b/host/src/audio_output.cpp
+index 0da3820..6a06b7d 100644
+--- a/host/src/audio_output.cpp
++++ b/host/src/audio_output.cpp
+@@ -7,6 +7,7 @@
+ 
+ #include <algorithm>
+ #include <cstdio>
++#include <cstdlib>
+ #include <mutex>
+ #include <vector>
+ 
+@@ -66,11 +67,16 @@ void conker::audio::queue_samples(int16_t* samples, size_t sample_count) {
+     const float scale = static_cast<float>(recompui::config::sound::get_main_volume()) / (100.0f * 32768.0f);
+     // The queue only grows while the device stops taking from it, as on iOS while an
+     // interruption (a call, Siri, an alarm) has paused its audio queue: the game keeps
+-    // mixing all the while, so after a minute's call every sound played a minute behind
+-    // the picture, to the end of the session. Past a quarter of a second queued (the game
+-    // keeps about a buffer and a half), what's there is dropped first.
++    // mixing all the while. Past a quarter of a second queued (the game keeps about a
++    // buffer and a half), what's there is dropped first, so the memory stays bounded and
++    // the sound comes back in time with the picture, not as far behind as it was paused.
+     const uint32_t queued = SDL_GetQueuedAudioSize(device) / (channels * sizeof(float));
++#if defined(CONKER_RIG)
++    static const bool no_cap = std::getenv("CONKER_RIG_NO_CAP") != nullptr;
++    if (!no_cap && queued > std::max<uint32_t>(device_frequency / 4, 4 * 736)) {
++#else
+     if (queued > std::max<uint32_t>(device_frequency / 4, 4 * 736)) {
++#endif
+         SDL_ClearQueuedAudio(device);
+     }
+     convert_buffer.resize(sample_count);
+@@ -91,7 +97,11 @@ size_t conker::audio::get_frames_remaining() {
+     // buffer short (552 frames instead of 736) whenever 249 or more samples are
+     // left, so reporting the whole SDL queue makes it underrun and pop. Leave one
+     // buffer out, so the queue settles at about a buffer and a half.
++#if defined(CONKER_RIG)
++    static const uint32_t one_buffer = std::getenv("CONKER_RIG_LEAVE_OUT") ? (uint32_t)std::atoi(std::getenv("CONKER_RIG_LEAVE_OUT")) : 736;
++#else
+     constexpr uint32_t one_buffer = 736;
++#endif
+     uint32_t queued = SDL_GetQueuedAudioSize(device) / (channels * sizeof(float));
+     return queued > one_buffer ? queued - one_buffer : 0;
+ }
+diff --git a/host/src/frontend.cpp b/host/src/frontend.cpp
+index df5842d..481893b 100644
+--- a/host/src/frontend.cpp
++++ b/host/src/frontend.cpp
+@@ -32,7 +32,7 @@
+ #include "util/file.h"
+ 
+ #include "conker.hpp"
+-#if defined(CONKER_IOS)
++#if defined(CONKER_IOS) || defined(CONKER_RIG)
+ #include "conker_ios_game.h"
+ #endif
+ 
+@@ -649,7 +649,7 @@ namespace {
+             // Port 1 has the keyboard, and its controller once one has pressed a button.
+             read_port(port < count ? controllers[port] : nullptr, port == 0,
+                 port == 0 && conker::mouse_camera::stick_turns_camera(), conker::look_aim::swap_sticks_now(port), conker::look_aim::z_turns_aim(port), buttons, x, y);
+-#if defined(CONKER_IOS)
++#if defined(CONKER_IOS) || defined(CONKER_RIG)
+             // conker-ios's touch controls (and Start, pressed as the intro is skipped) for player 1.
+             uint16_t touch_buttons = 0;
+             float touch_x = 0.0f, touch_y = 0.0f;
+diff --git a/host/src/widescreen.cpp b/host/src/widescreen.cpp
+index c11037f..dafa518 100644
+--- a/host/src/widescreen.cpp
++++ b/host/src/widescreen.cpp
+@@ -218,11 +218,17 @@ namespace {
+ }
+ 
+ // func_1501878C, as it starts the frame's display list.
++#if defined(CONKER_RIG)
++extern "C" void conker_rig_frame(uint8_t*, recomp_context*);
++#endif
+ extern "C" void conker_frame_dl_begin(uint8_t* rdram, recomp_context* ctx) {
+     extended_enabled = false;
+     conker::cutscene_aspect::update(rdram);
+     conker::shadows::game_frame();
+     conker::look_aim::leap_frame(rdram);
++#if defined(CONKER_RIG)
++    conker_rig_frame(rdram, ctx);
++#endif
+ #if defined(CONKER_RT64)
+     conker::local_achievements::game_frame(rdram);
+ #endif

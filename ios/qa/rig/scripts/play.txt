@@ -1,0 +1,26 @@
+# An hour of play (with --seconds 3600): Game 1 from the bar's menu into the first level (0x29),
+# then walking about, jumping, attacking and turning the camera in a loop.
+wait_room 0x1D 3000
+wait 350
+press A 3
+wait 240
+press A 3
+repeat 8
+  wait 60
+  skip
+end
+wait_room 0x29 1500
+mark playing
+repeat 100000
+  stick 0 1 90
+  press A 4
+  stick 1 0 60
+  press B 4
+  stick 0 -1 90
+  hold A 20 -1 0
+  press CL 10
+  stick -0.5 0.5 60
+  press CR 10
+  press Z 6
+  wait 30
+end

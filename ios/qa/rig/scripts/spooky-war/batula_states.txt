@@ -1,0 +1,29 @@
+# Save states inside Spooky (Count Batula, 0xA9): one save, then 50 loads with play in between.
+# Start scene 0xA9 the way the Chapters menu does (func_151E30C4's chapter path): D_8008FDB4 set,
+# the scene in the halfword D_8008FDAC, then the deferred call D_800E0A88 with the state it needs.
+wait_room 0x1D 3000
+wait 150
+poke8 0x8008FDB4 1
+poke8 0x8008FDAC 0x00
+poke8 0x8008FDAD 0xA9
+poke8 0x800E0B94 7
+poke8 0x8008FD74 3
+poke32 0x800E0A88 0x151E30C4
+mark chapter 0xA9 requested
+wait 300
+repeat 10
+  skip
+  wait 30
+end
+save_state 1
+wait 60
+mark saved
+repeat 50
+  stick 0 1 60
+  press B 4
+  wait 30
+  load_state 1
+  wait 90
+  mark loaded
+end
+quit

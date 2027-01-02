@@ -1,0 +1,23 @@
+# Many room changes and save state loads: boot to the bar (the app's Skip Intro), a save state of
+# the bar's menu in slot 2, then a loop of Game 1 from the menu (A, A: a new game the first time,
+# with its opening in the throne room, 0x18; then the save's, straight into the first level, 0x29),
+# cutscenes skipped with taps, and back to the bar's menu by loading slot 2.
+wait_room 0x1D 3000
+wait 350
+save_state 2
+wait 60
+repeat 1000
+  mark cycle
+  press A 3
+  wait 240
+  press A 3
+  repeat 8
+    wait 60
+    skip
+  end
+  wait_room 0x29 1500
+  wait 300
+  load_state 2
+  wait 90
+  leak_check
+end

@@ -1,0 +1,41 @@
+--- a/librecomp/include/librecomp/save_states.hpp
++++ b/librecomp/include/librecomp/save_states.hpp
+@@ -44,6 +44,9 @@
+ // What a state holds about where its threads wait, for a log: one line a thread.
+ std::string describe_threads(uint8_t* rdram, std::span<const uint8_t> data);
+ std::string describe_current_threads(uint8_t* rdram);
++// Drops the copy of the ROM's code that saves and loads read (the whole ROM), once a save or a load
++// is done or given up. The next one makes it again (conker-ios).
++void release_code_copy();
+ 
+ } // namespace save_states
+ } // namespace recomp
+--- a/librecomp/src/save_states.cpp
++++ b/librecomp/src/save_states.cpp
+@@ -184,9 +184,16 @@
+     // function without such a prologue (a thread's entry, or hand-written code). The instructions are
+     // read from the ROM as the recompiled code sees it (the game's decompression routine's).
+ 
++    // The whole ROM as the recompiled code sees it (64 MB for Conker), made as a save or a load first
++    // needs it and kept while the request is tried again at each safe point, until release_code_copy()
++    // (conker-ios: a static copy stayed for the rest of the session after the first state).
++    std::vector<uint8_t> code_rom_copy;
++
+     const std::vector<uint8_t>& code_rom() {
+-        static const std::vector<uint8_t> rom = recomp::get_code_rom();
+-        return rom;
++        if (code_rom_copy.empty()) {
++            code_rom_copy = recomp::get_code_rom();
++        }
++        return code_rom_copy;
+     }
+ 
+     bool read_code(uint32_t rom_addr, uint32_t& word) {
+@@ -429,3 +436,7 @@
+     }
+     return out;
+ }
++
++void recomp::save_states::release_code_copy() {
++    std::vector<uint8_t>().swap(code_rom_copy);
++}

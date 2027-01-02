@@ -1,0 +1,110 @@
+--- a/src/render/rt64_raster_shader_cache.h
++++ b/src/render/rt64_raster_shader_cache.h
+@@ -37,6 +37,10 @@
+         std::condition_variable descQueueChanged;
+         std::unordered_map<uint64_t, bool> shaderHashes;
+         std::unordered_map<uint64_t, std::unique_ptr<RasterShader>> GPUShaders;
++        // The submission frame (workload) each specialized shader was last drawn with, and when the
++        // unused ones were last looked for (conker-ios: they were kept for the whole session).
++        std::unordered_map<uint64_t, uint64_t> GPUShadersLastUse;
++        uint64_t GPUShadersEvictionFrame = 0;
+         std::mutex GPUShadersMutex;
+         std::list<std::unique_ptr<CompilationThread>> compilationThreads;
+         uint32_t threadCount;
+@@ -52,7 +56,7 @@
+         void submit(const ShaderDescription &desc);
+         void waitForAll();
+         void destroyAll();
+-        RasterShader *getGPUShader(const ShaderDescription &desc);
++        RasterShader *getGPUShader(const ShaderDescription &desc, uint64_t submissionFrame);
+         RasterShaderUber *getGPUShaderUber() const;
+         uint32_t shaderCount();
+     };
+--- a/src/render/rt64_raster_shader_cache.cpp
++++ b/src/render/rt64_raster_shader_cache.cpp
+@@ -4,6 +4,8 @@
+ 
+ #include "rt64_raster_shader_cache.h"
+ 
++#include <vector>
++
+ #include "common/rt64_thread.h"
+ 
+ #define ENABLE_OPTIMIZED_SHADER_GENERATION
+@@ -151,6 +153,8 @@
+         {
+             std::unique_lock<std::mutex> lock(GPUShadersMutex);
+             GPUShaders.clear();
++            GPUShadersLastUse.clear();
++            GPUShadersEvictionFrame = 0;
+         }
+ 
+         {
+@@ -159,15 +163,55 @@
+         }
+     }
+ 
+-    RasterShader *RasterShaderCache::getGPUShader(const ShaderDescription &desc) {
++    // Specialized shaders not drawn with for this many workloads are dropped, and built again if they're
++    // needed again (the ubershader draws in the meantime, as it does before one is first built). Each one
++    // is a pipeline, and on Metal two libraries of its own as well, so a whole game's worth adds up
++    // (conker-ios). A pipeline is only drawn with by the workload it was looked up for, and RT64 keeps
++    // a few of those at most (WORKLOAD_QUEUE_SIZE, PRESENT_QUEUE_SIZE): one unused for this long can't
++    // be in use. The age counts workloads, not time, so nothing ages while the game is paused.
++    static const uint64_t GPUShaderMaxUnusedFrames = 1800;
++    static const uint64_t GPUShaderEvictionInterval = 300;
++
++    RasterShader *RasterShaderCache::getGPUShader(const ShaderDescription &desc, uint64_t submissionFrame) {
+         const uint64_t shaderHash = desc.hash();
+ 
+         const std::unique_lock<std::mutex> lock(GPUShadersMutex);
++        if (submissionFrame >= GPUShadersEvictionFrame + GPUShaderEvictionInterval) {
++            GPUShadersEvictionFrame = submissionFrame;
++            std::vector<uint64_t> evictedHashes;
++            for (auto it = GPUShaders.begin(); it != GPUShaders.end();) {
++                // One built since the last look starts its age now; one from a frame counter that went
++                // back (a reset) does too.
++                uint64_t &lastUse = GPUShadersLastUse[it->first];
++                if ((lastUse == 0) || (lastUse > submissionFrame)) {
++                    lastUse = submissionFrame;
++                }
++
++                if ((submissionFrame - lastUse) >= GPUShaderMaxUnusedFrames) {
++                    evictedHashes.push_back(it->first);
++                    GPUShadersLastUse.erase(it->first);
++                    it = GPUShaders.erase(it);
++                }
++                else {
++                    it++;
++                }
++            }
++
++            // Submitted again, they'll be built again.
++            if (!evictedHashes.empty()) {
++                std::unique_lock<std::mutex> queueLock(submissionMutex);
++                for (uint64_t evictedHash : evictedHashes) {
++                    shaderHashes.erase(evictedHash);
++                }
++            }
++        }
++
+         auto shaderIt = GPUShaders.find(shaderHash);
+         if (shaderIt == GPUShaders.end()) {
+             return nullptr;
+         }
+ 
++        GPUShadersLastUse[shaderHash] = submissionFrame;
+         return shaderIt->second.get();
+     }
+ 
+--- a/src/render/rt64_framebuffer_renderer.cpp
++++ b/src/render/rt64_framebuffer_renderer.cpp
+@@ -1719,7 +1719,7 @@
+                     {
+                         triangles.shaderDesc = call.shaderDesc;
+ 
+-                        RasterShader *gpuShader = p.ubershadersOnly ? nullptr : p.rasterShaderCache->getGPUShader(call.shaderDesc);
++                        RasterShader *gpuShader = p.ubershadersOnly ? nullptr : p.rasterShaderCache->getGPUShader(call.shaderDesc, p.submissionFrame);
+                         if (gpuShader != nullptr) {
+                             triangles.pipeline = gpuShader->pipeline.get();
+                         }

@@ -1,0 +1,11 @@
+# Save state cycles in the bar: save slot 1, then load it many times (memory per load).
+wait_room 0x1D 3000
+wait 300
+save_state 1
+wait 150
+repeat 200
+  load_state 1
+  wait 60
+end
+mark done
+quit

@@ -1,0 +1,8 @@
+# Boot: Skip Intro (the app's) takes the game to the bar and presses Start for the save menu.
+mark boot
+wait_room 0x1D 3000
+mark in the bar
+wait 300
+mark menu up
+dump_scenes
+quit

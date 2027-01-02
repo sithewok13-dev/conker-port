@@ -1,0 +1,117 @@
+--- a/librecomp/src/files.cpp
++++ b/librecomp/src/files.cpp
+@@ -42,10 +42,12 @@
+             return false;
+         }
+     }
+-    std::filesystem::copy_file(temp_path, filepath, std::filesystem::copy_options::overwrite_existing, ec);
++    // Renamed over the file rather than copied onto it: a rename replaces the file in one step, so a
++    // crash, a kill or a full disk part way through leaves either the old file or the new one, never
++    // a half-written one that would be read back in place of the backup (conker-ios).
++    std::filesystem::rename(temp_path, filepath, ec);
+     if (ec) {
+         return false;
+     }
+-    std::filesystem::remove(temp_path, ec);
+     return true;
+ }
+--- a/librecomp/src/pi.cpp
++++ b/librecomp/src/pi.cpp
+@@ -121,9 +121,9 @@
+             std::lock_guard lock{ save_context.save_buffer_mutex };
+             save_file.write(save_context.save_buffer.data(), save_context.save_buffer.size());
+         }
+-        else {
+-            saving_failed = true;
+-        }
++        // A write that failed (a full disk) leaves the temporary file short: it must not replace the save.
++        save_file.flush();
++        saving_failed = !save_file.good();
+     }
+     if (!saving_failed) {
+         saving_failed = !recomp::finalize_output_file_with_backup(ultramodern::get_save_file_path());
+@@ -229,15 +229,25 @@
+     // Ensure the save file directory exists.
+     std::filesystem::create_directories(save_file_path.parent_path());
+ 
+-    // Read the save file if it exists.
+-    std::ifstream save_file = recomp::open_input_file_with_backup(save_file_path, std::ios_base::binary);
++    // Read the save file if it exists, or its backup if it can't be opened or is short (conker-ios: a
++    // short file is a write that didn't finish, and its backup has the last whole save).
++    std::fill(save_context.save_buffer.begin(), save_context.save_buffer.end(), 0);
++    const std::streamsize size = (std::streamsize)save_context.save_buffer.size();
++    std::ifstream save_file{ save_file_path, std::ios_base::binary };
+     if (save_file.good()) {
+-        save_file.read(save_context.save_buffer.data(), save_context.save_buffer.size());
++        save_file.read(save_context.save_buffer.data(), size);
+     }
+-    else {
+-        // Otherwise clear the save file to all zeroes.
+-        std::fill(save_context.save_buffer.begin(), save_context.save_buffer.end(), 0);
++    if (!save_file.good() || save_file.gcount() != size) {
++        std::vector<char> backup(save_context.save_buffer.size(), 0);
++        std::ifstream backup_file = recomp::open_input_backup_file(save_file_path, std::ios_base::binary);
++        if (backup_file.good()) {
++            backup_file.read(backup.data(), size);
++            if (backup_file.gcount() == size) {
++                save_context.save_buffer = std::move(backup);
++            }
++        }
+     }
++    // Otherwise what could be read is kept, the rest all zeroes, as a missing save is.
+ }
+ 
+ void ultramodern::init_saving(RDRAM_ARG1) {
+--- a/librecomp/src/recomp.cpp
++++ b/librecomp/src/recomp.cpp
+@@ -202,15 +202,33 @@
+     return ret;
+ }
+ 
++// Written to a temporary file, then renamed into place (conker-ios): a kill or a full disk part way
++// through the stored ROM's copy leaves no short file behind, which the next start would take for the
++// stored ROM, skip the import for, and then delete as the wrong one.
+ bool write_file(const std::filesystem::path& path, const std::vector<uint8_t>& data) {
+-    std::ofstream out_file{ path, std::ios::binary };
++    std::filesystem::path temp_path = path;
++    temp_path += ".temp";
++    std::error_code ec;
++    {
++        std::ofstream out_file{ temp_path, std::ios::binary };
+ 
+-    if (!out_file.good()) {
++        if (!out_file.good()) {
++            return false;
++        }
++
++        out_file.write(reinterpret_cast<const char*>(data.data()), data.size());
++        out_file.flush();
++        if (!out_file.good()) {
++            out_file.close();
++            std::filesystem::remove(temp_path, ec);
++            return false;
++        }
++    }
++    std::filesystem::rename(temp_path, path, ec);
++    if (ec) {
++        std::filesystem::remove(temp_path, ec);
+         return false;
+     }
+-
+-    out_file.write(reinterpret_cast<const char*>(data.data()), data.size());
+-
+     return true;
+ }
+ 
+@@ -425,7 +443,10 @@
+         }
+     }
+ 
+-    write_file(config_path / game_entry.stored_filename(), rom_data);
++    if (!write_file(config_path / game_entry.stored_filename(), rom_data)) {
++        // The ROM is good, but it couldn't be stored (a full disk): say so rather than start without it.
++        return recomp::RomValidationError::FailedToOpen;
++    }
+     
+     return recomp::RomValidationError::Good;
+ }
